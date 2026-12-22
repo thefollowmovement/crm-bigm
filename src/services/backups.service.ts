@@ -16,6 +16,8 @@ import {
   backupDir,
   backupFilename,
   ftpConfigFromEnv,
+  pgEnvFromUrl,
+  safeBackupError,
 } from "@/lib/backup/config";
 import { uploadBackupToFtp } from "@/lib/backup/ftp";
 
@@ -35,10 +37,11 @@ export function backupAbsolutePath(filename: string): string {
 
 export async function listBackups(actor: SessionUser) {
   assertCan(actor, "backup:manage");
-  return db.query.backups.findMany({
+  const rows = await db.query.backups.findMany({
     orderBy: [desc(backups.createdAt)],
     with: { createdBy: { columns: { id: true, firstName: true, lastName: true } } },
   });
+  return rows.map((row) => ({ ...row, error: safeBackupError(row.error) }));
 }
 
 // Lance un pg_dump (format custom, restaurable par pg_restore) et journalise
@@ -65,13 +68,12 @@ export async function runBackup(
   });
 
   try {
-    await execFileAsync("pg_dump", [
-      "--format=custom",
-      "--no-owner",
-      "--file",
-      absolute,
-      databaseUrl,
-    ]);
+    // Connexion par variables d'environnement, jamais en argument.
+    await execFileAsync(
+      "pg_dump",
+      ["--format=custom", "--no-owner", "--file", absolute],
+      { env: { ...process.env, ...pgEnvFromUrl(databaseUrl) } }
+    );
     const { size } = await stat(absolute);
     row = await auditedUpdate(auditActor, backups, row.id, {
       status: "OK",

@@ -5,6 +5,7 @@ import {
   formatBytes,
   ftpConfigFromEnv,
   isBackupExpired,
+  pgEnvFromUrl,
 } from "@/lib/backup/config";
 
 describe("sauvegardes — logique pure", () => {
@@ -17,6 +18,23 @@ describe("sauvegardes — logique pure", () => {
     expect(backupFilename(new Date("2026-12-31T23:30:00Z"), "ffff")).toBe(
       "bigm-20270101-003000-ffff.dump"
     );
+  });
+
+  it("décompose DATABASE_URL pour pg_dump, même avec « @ » dans le mot de passe", () => {
+    const expected = {
+      PGHOST: "db",
+      PGPORT: "5432",
+      PGUSER: "crm",
+      PGPASSWORD: "Abc2026@x1y",
+      PGDATABASE: "crmdb",
+    };
+    expect(pgEnvFromUrl("postgresql://crm:Abc2026@x1y@db:5432/crmdb")).toEqual(
+      expected
+    );
+    expect(pgEnvFromUrl("postgresql://crm:Abc2026%40x1y@db/crmdb")).toEqual(
+      expected
+    );
+    expect(() => pgEnvFromUrl("pas une url")).toThrow("DATABASE_URL invalide");
   });
 
   it("la rétention n'expire que les sauvegardes PLANIFIÉES", () => {

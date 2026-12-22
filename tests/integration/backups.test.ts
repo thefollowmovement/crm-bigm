@@ -117,6 +117,43 @@ describe("sauvegardes de la base", () => {
     expect(again.status).toBe("OK");
   });
 
+  it("mot de passe de la base contenant « @ » : la sauvegarde réussit", async () => {
+    const admin = asSession(await createTestUser({ role: "ADMIN" }));
+    const originalUrl = process.env.DATABASE_URL!;
+    const target = new URL(originalUrl);
+    const password = "Abc2026@x1@y";
+    await pool.query("DROP ROLE IF EXISTS backup_at_sign");
+    await pool.query(
+      `CREATE ROLE backup_at_sign LOGIN SUPERUSER PASSWORD '${password}'`
+    );
+    // URL non encodée, telle que la compose docker-compose.prod.yml.
+    process.env.DATABASE_URL = `postgresql://backup_at_sign:${password}@${target.host}${target.pathname}`;
+    try {
+      const backup = await runBackup(admin, "MANUEL");
+      expect(backup.error).toBeNull();
+      expect(backup.status).toBe("OK");
+    } finally {
+      process.env.DATABASE_URL = originalUrl;
+      await pool.query("DROP ROLE backup_at_sign");
+    }
+  });
+
+  it("une ancienne erreur contenant l'URL de connexion est masquée à l'affichage", async () => {
+    const admin = asSession(await createTestUser({ role: "ADMIN" }));
+    await db.insert(backups).values({
+      filename: "ancienne-erreur.dump",
+      kind: "MANUEL",
+      status: "ERREUR",
+      error:
+        'Command failed: pg_dump postgresql://u:secret@abc@db:5432/x could not translate host name "abc@db"',
+    });
+
+    const [row] = await listBackups(admin);
+    expect(row.error).toBeTruthy();
+    expect(row.error).not.toContain("secret");
+    expect(row.error).not.toContain("abc");
+  });
+
   it("échec de pg_dump : statut ERREUR tracé et admins alertés (dédupliqué par jour)", async () => {
     const admin = await createTestUser({ role: "ADMIN" });
     const originalUrl = process.env.DATABASE_URL;
@@ -133,6 +170,8 @@ describe("sauvegardes de la base", () => {
       where: eq(backups.status, "ERREUR"),
     });
     expect(row?.error).toBeTruthy();
+    // Aucun identifiant de connexion dans le message conservé.
+    expect(row?.error).not.toMatch(/postgres(ql)?:\/\/|bad:bad/);
 
     const alerts = await db.query.notifications.findMany({
       where: eq(notifications.userId, admin.id),

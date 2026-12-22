@@ -11,6 +11,45 @@ export function retentionDays(): number {
   return Number.isFinite(days) && days > 0 ? days : 14;
 }
 
+// DATABASE_URL → variables PG* pour pg_dump. On ne lui passe jamais l'URL :
+// libpq la coupe au PREMIER « @ » (le pilote Node au dernier), ce qui casse
+// avec un mot de passe contenant « @ », et une URL en argument se retrouve,
+// mot de passe compris, dans le message d'erreur.
+export function pgEnvFromUrl(databaseUrl: string): Record<string, string> {
+  let url: URL;
+  try {
+    url = new URL(databaseUrl);
+  } catch {
+    throw new Error("DATABASE_URL invalide : sauvegarde impossible.");
+  }
+  const decode = (value: string) => {
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return value; // « % » littéral dans un mot de passe non encodé
+    }
+  };
+  const env: Record<string, string> = {
+    PGHOST: url.hostname.replace(/^\[|\]$/g, ""),
+    PGPORT: url.port || "5432",
+    PGUSER: decode(url.username),
+    PGPASSWORD: decode(url.password),
+    PGDATABASE: decode(url.pathname.slice(1)),
+  };
+  const sslmode = url.searchParams.get("sslmode");
+  if (sslmode) env.PGSSLMODE = sslmode;
+  return env;
+}
+
+// Les erreurs enregistrées avant ce correctif contiennent l'URL de connexion,
+// et des morceaux du mot de passe : on masque alors le message entier.
+export function safeBackupError(error: string | null): string | null {
+  if (error && /postgres(ql)?:\/\//i.test(error)) {
+    return "Échec de pg_dump (détail masqué : il contenait les identifiants de la base).";
+  }
+  return error;
+}
+
 // Nom de fichier horodaté en heure de Paris : bigm-20260823-061530-ab12.dump
 // Le nonce (fourni par l'appelant) évite toute collision de nom : deux
 // sauvegardes dans la même seconde restent distinctes.
