@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, ne } from "drizzle-orm";
 
 import { db } from "@/lib/db/client";
 import { fileAttachments, premises } from "@/db/schema";
@@ -8,6 +8,7 @@ import { auditedInsert, auditedUpdate } from "@/lib/db/audited";
 import { assertCan } from "@/lib/authz/guards";
 import type { SessionUser } from "@/lib/auth/session";
 import { saveUpload } from "@/lib/files/storage";
+import { todayParis } from "@/lib/dates";
 
 type PremisesRow = typeof premises.$inferSelect;
 
@@ -81,4 +82,63 @@ export async function attachPremisesFiles(
   for (const file of files) {
     await saveUpload(actor, file, { entityType: "PREMISES", entityId: premisesId });
   }
+}
+
+// ── Sites à l'étude et décisions go / no go (étape 55) ───────────
+
+export type SiteDecision = NonNullable<PremisesRow["decision"]>;
+
+// Sites sans décision et non écartés : ce qui reste à trancher.
+export async function listSitesUnderStudy(actor: SessionUser) {
+  assertCan(actor, "development:read");
+  return db.query.premises.findMany({
+    where: and(isNull(premises.decision), ne(premises.status, "ECARTE")),
+    with: { agent: { columns: { id: true, name: true } } },
+    orderBy: [desc(premises.createdAt)],
+  });
+}
+
+export async function listSiteDecisions(actor: SessionUser) {
+  assertCan(actor, "development:read");
+  return db.query.premises.findMany({
+    where: isNotNull(premises.decision),
+    with: { decidedBy: { columns: { firstName: true, lastName: true } } },
+    orderBy: [desc(premises.decisionDate), desc(premises.updatedAt)],
+  });
+}
+
+// La direction tranche : go → site retenu, no go → site écarté.
+export async function decideSite(
+  actor: SessionUser,
+  id: string,
+  decision: SiteDecision,
+  comment: string | null
+) {
+  assertCan(actor, "direction:cockpit");
+  const existing = await db.query.premises.findFirst({
+    where: eq(premises.id, id),
+  });
+  if (!existing) throw new Error("Local introuvable.");
+  return auditedUpdate({ id: actor.id }, premises, id, {
+    decision,
+    decisionDate: todayParis(),
+    decisionById: actor.id,
+    decisionComment: comment,
+    status: decision === "GO" ? "RETENU" : "ECARTE",
+  });
+}
+
+export async function reopenSite(actor: SessionUser, id: string) {
+  assertCan(actor, "direction:cockpit");
+  const existing = await db.query.premises.findFirst({
+    where: eq(premises.id, id),
+  });
+  if (!existing) throw new Error("Local introuvable.");
+  return auditedUpdate({ id: actor.id }, premises, id, {
+    decision: null,
+    decisionDate: null,
+    decisionById: null,
+    decisionComment: null,
+    status: "DISPONIBLE",
+  });
 }

@@ -201,9 +201,75 @@ export const attachmentEntityEnum = pgEnum("attachment_entity", [
   "ACCT_INVOICE",
   // EXPENSE_CLAIM : justificatifs d'une note de frais de visite (étape 54)
   "EXPENSE_CLAIM",
+  // Arborescence DG (étape 55)
+  "OPENING_PLAN",
+  "MYSTERY_VISIT",
+  "LEGAL_CASE",
+  "SUPPLIER_INCIDENT",
 ]);
 
 // ─────────────── ANIMATION TERRAIN (étape 14) ───────────────
+
+// ── Arborescence du pôle DG (étape 55) ───────────────────────────
+export const siteDecisionEnum = pgEnum("site_decision", ["GO", "NO_GO"]);
+export const digitalToolEnum = pgEnum("digital_tool", [
+  "POS_KDS",
+  "CHECKLIST_OUVERTURE",
+  "FIDELITE",
+  "MENU_BOARDS",
+]);
+export const storeToolStatusEnum = pgEnum("store_tool_status", [
+  "NON_EQUIPE",
+  "PLANIFIE",
+  "EQUIPE",
+]);
+export const openingPlanKindEnum = pgEnum("opening_plan_kind", [
+  "ARCHITECTE",
+  "CUISINE",
+]);
+export const reviewStatusEnum = pgEnum("review_status", [
+  "A_VALIDER",
+  "VALIDE",
+  "REFUSE",
+]);
+export const ratingSourceEnum = pgEnum("rating_source", [
+  "GOOGLE",
+  "UBER_EATS",
+  "DELIVEROO",
+  "JUST_EAT",
+  "TRIPADVISOR",
+  "AUTRE",
+]);
+export const legalCaseTypeEnum = pgEnum("legal_case_type", [
+  "MISE_EN_DEMEURE",
+  "PROCEDURE_COLLECTIVE",
+  "ACCORD_TRANSACTIONNEL",
+  "CONTENTIEUX",
+  "AUTRE",
+]);
+export const legalCaseStatusEnum = pgEnum("legal_case_status", [
+  "A_VALIDER",
+  "OUVERT",
+  "EN_COURS",
+  "CLOS",
+]);
+export const incidentCategoryEnum = pgEnum("incident_category", [
+  "QUALITE",
+  "LIVRAISON",
+  "RUPTURE",
+  "PRIX",
+  "AUTRE",
+]);
+export const incidentSeverityEnum = pgEnum("incident_severity", [
+  "MINEURE",
+  "MAJEURE",
+  "CRITIQUE",
+]);
+export const incidentStatusEnum = pgEnum("incident_status", [
+  "OUVERT",
+  "EN_COURS",
+  "RESOLU",
+]);
 
 export const visitTypeEnum = pgEnum("visit_type", [
   "AUDIT",
@@ -212,6 +278,8 @@ export const visitTypeEnum = pgEnum("visit_type", [
   "FORMATION",
   "NOUVEAU_PRODUIT",
   "INTERVENTION",
+  // valeurs ajoutées EN FIN de tableau uniquement (ALTER TYPE … ADD VALUE)
+  "TECHNIQUE",
 ]);
 
 export const visitStatusEnum = pgEnum("visit_status", ["BROUILLON", "FINALISEE"]);
@@ -520,6 +588,9 @@ export const contracts = pgTable(
     alertMonthsBefore: integer("alert_months_before").notNull().default(6),
     // idempotence du cron d'alerte
     expiryAlertSentAt: timestamp("expiry_alert_sent_at", { withTimezone: true }),
+    // résiliation (étape 55) : date d'effet et motif
+    terminationDate: date("termination_date"),
+    terminationReason: text("termination_reason"),
     // avenant → contrat parent
     parentContractId: uuid("parent_contract_id").references(
       (): AnyPgColumn => contracts.id
@@ -581,6 +652,9 @@ export const documentFolders = pgTable(
       (): AnyPgColumn => documentFolders.id
     ),
     createdById: uuid("created_by_id").references(() => users.id),
+    // Rubrique système (étape 55) : dossier adressé par l'arborescence DG,
+    // renommable mais non supprimable.
+    systemKey: text("system_key"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -588,6 +662,7 @@ export const documentFolders = pgTable(
       .$onUpdate(() => new Date()),
   },
   (t) => [
+    uniqueIndex("document_folders_system_key_unique").on(t.systemKey),
     // Unicité du nom au même niveau (racine et sous-dossiers séparés,
     // NULL n'étant jamais égal à NULL dans un index unique classique).
     uniqueIndex("document_folders_root_name_unique")
@@ -1725,6 +1800,11 @@ export const premises = pgTable(
     status: premisesStatusEnum("status").notNull().default("DISPONIBLE"),
     agentId: uuid("agent_id").references(() => agents.id),
     notes: text("notes"),
+    // Décision go / no go de la direction sur le site (étape 55).
+    decision: siteDecisionEnum("decision"),
+    decisionDate: date("decision_date"),
+    decisionById: uuid("decision_by_id").references(() => users.id),
+    decisionComment: text("decision_comment"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -1881,6 +1961,8 @@ export const softwareRegistry = pgTable("software_registry", {
   // responsable interne de l'outil
   ownerId: uuid("owner_id").references(() => users.id),
   accessLevelNotes: text("access_level_notes"),
+  // Rattachement à une rubrique « Outils et digital » (étape 55).
+  toolKey: digitalToolEnum("tool_key"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
@@ -2526,6 +2608,10 @@ export const prospectEventsRelations = relations(prospectEvents, ({ one }) => ({
 
 export const premisesRelations = relations(premises, ({ one }) => ({
   agent: one(agents, { fields: [premises.agentId], references: [agents.id] }),
+  decidedBy: one(users, {
+    fields: [premises.decisionById],
+    references: [users.id],
+  }),
 }));
 
 export const resaleListingsRelations = relations(resaleListings, ({ one }) => ({
@@ -3056,3 +3142,231 @@ export const transmissionInvitesRelations = relations(
     }),
   })
 );
+
+// ═══════════════ Arborescence du pôle DG (étape 55) ═══════════════
+
+// Déploiement des outils digitaux par boutique (POS/KDS, fidélité…).
+export const storeTools = pgTable(
+  "store_tools",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    storeId: uuid("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    tool: digitalToolEnum("tool").notNull(),
+    status: storeToolStatusEnum("status").notNull().default("NON_EQUIPE"),
+    provider: text("provider"),
+    installedOn: date("installed_on"),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [uniqueIndex("store_tools_store_tool_unique").on(t.storeId, t.tool)]
+);
+export const storeToolsRelations = relations(storeTools, ({ one }) => ({
+  store: one(stores, { fields: [storeTools.storeId], references: [stores.id] }),
+}));
+
+// Plans architecte et cuisine d'un projet d'ouverture, validés par la DG.
+export const openingPlans = pgTable(
+  "opening_plans",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => openingProjects.id, { onDelete: "cascade" }),
+    kind: openingPlanKindEnum("kind").notNull(),
+    title: text("title").notNull(),
+    version: integer("version").notNull().default(1),
+    status: reviewStatusEnum("status").notNull().default("A_VALIDER"),
+    comment: text("comment"),
+    createdById: uuid("created_by_id")
+      .notNull()
+      .references(() => users.id),
+    decidedById: uuid("decided_by_id").references(() => users.id),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [index("opening_plans_project_idx").on(t.projectId, t.kind)]
+);
+export const openingPlansRelations = relations(openingPlans, ({ one }) => ({
+  project: one(openingProjects, {
+    fields: [openingPlans.projectId],
+    references: [openingProjects.id],
+  }),
+}));
+
+// Visites mystère (prestataire Qualimetrie), note sur 100.
+export const mysteryVisits = pgTable(
+  "mystery_visits",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    storeId: uuid("store_id")
+      .notNull()
+      .references(() => stores.id),
+    visitDate: date("visit_date").notNull(),
+    score: numeric("score", { precision: 5, scale: 2 }).notNull(),
+    provider: text("provider").notNull().default("Qualimetrie"),
+    comment: text("comment"),
+    createdById: uuid("created_by_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("mystery_visits_store_date_idx").on(t.storeId, t.visitDate)]
+);
+export const mysteryVisitsRelations = relations(mysteryVisits, ({ one }) => ({
+  store: one(stores, { fields: [mysteryVisits.storeId], references: [stores.id] }),
+}));
+
+// Relevés de notes clients (Google, plateformes) sur 5.
+export const customerRatings = pgTable(
+  "customer_ratings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    storeId: uuid("store_id")
+      .notNull()
+      .references(() => stores.id),
+    source: ratingSourceEnum("source").notNull(),
+    rating: numeric("rating", { precision: 3, scale: 2 }).notNull(),
+    reviewCount: integer("review_count"),
+    recordedOn: date("recorded_on").notNull(),
+    comment: text("comment"),
+    createdById: uuid("created_by_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("customer_ratings_store_idx").on(t.storeId, t.source, t.recordedOn),
+  ]
+);
+export const customerRatingsRelations = relations(customerRatings, ({ one }) => ({
+  store: one(stores, {
+    fields: [customerRatings.storeId],
+    references: [stores.id],
+  }),
+}));
+
+// Dossiers juridiques : mises en demeure, procédures collectives, accords
+// transactionnels, contentieux. Référence affichée « JUR-000123 ».
+export const legalCases = pgTable(
+  "legal_cases",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    number: integer("number").notNull().generatedAlwaysAsIdentity(),
+    type: legalCaseTypeEnum("type").notNull(),
+    status: legalCaseStatusEnum("status").notNull().default("OUVERT"),
+    title: text("title").notNull(),
+    storeId: uuid("store_id").references(() => stores.id),
+    counterparty: text("counterparty"),
+    amount: numeric("amount", { precision: 12, scale: 2 }),
+    openedOn: date("opened_on").notNull(),
+    // échéance de la prochaine action (réponse, audience, déclaration…)
+    dueDate: date("due_date"),
+    closedOn: date("closed_on"),
+    description: text("description"),
+    validatedById: uuid("validated_by_id").references(() => users.id),
+    validatedAt: timestamp("validated_at", { withTimezone: true }),
+    createdById: uuid("created_by_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [index("legal_cases_type_status_idx").on(t.type, t.status)]
+);
+export const legalCaseEvents = pgTable(
+  "legal_case_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    caseId: uuid("case_id")
+      .notNull()
+      .references(() => legalCases.id, { onDelete: "cascade" }),
+    eventDate: date("event_date").notNull(),
+    note: text("note").notNull(),
+    createdById: uuid("created_by_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("legal_case_events_case_idx").on(t.caseId, t.eventDate)]
+);
+export const legalCasesRelations = relations(legalCases, ({ one, many }) => ({
+  store: one(stores, { fields: [legalCases.storeId], references: [stores.id] }),
+  events: many(legalCaseEvents),
+}));
+export const legalCaseEventsRelations = relations(legalCaseEvents, ({ one }) => ({
+  legalCase: one(legalCases, {
+    fields: [legalCaseEvents.caseId],
+    references: [legalCases.id],
+  }),
+  createdBy: one(users, {
+    fields: [legalCaseEvents.createdById],
+    references: [users.id],
+  }),
+}));
+
+export const supplierIncidents = pgTable(
+  "supplier_incidents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    supplierName: text("supplier_name").notNull(),
+    storeId: uuid("store_id").references(() => stores.id),
+    category: incidentCategoryEnum("category").notNull(),
+    severity: incidentSeverityEnum("severity").notNull().default("MINEURE"),
+    status: incidentStatusEnum("status").notNull().default("OUVERT"),
+    occurredOn: date("occurred_on").notNull(),
+    description: text("description").notNull(),
+    resolution: text("resolution"),
+    createdById: uuid("created_by_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [index("supplier_incidents_status_idx").on(t.status, t.severity)]
+);
+export const supplierIncidentsRelations = relations(
+  supplierIncidents,
+  ({ one }) => ({
+    store: one(stores, {
+      fields: [supplierIncidents.storeId],
+      references: [stores.id],
+    }),
+  })
+);
+
+// Déréférencement d'un fournisseur ou d'un produit, validé par la DG.
+export const delistings = pgTable("delistings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  supplierName: text("supplier_name").notNull(),
+  productName: text("product_name"),
+  reason: text("reason").notNull(),
+  replacement: text("replacement"),
+  effectiveOn: date("effective_on"),
+  status: reviewStatusEnum("status").notNull().default("A_VALIDER"),
+  decidedById: uuid("decided_by_id").references(() => users.id),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  createdById: uuid("created_by_id")
+    .notNull()
+    .references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});

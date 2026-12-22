@@ -1,6 +1,17 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, inArray, max, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  max,
+  or,
+  type SQL,
+} from "drizzle-orm";
 
 import { db } from "@/lib/db/client";
 import { exchangeMessages, exchanges, fileAttachments, stores, users } from "@/db/schema";
@@ -14,6 +25,7 @@ import {
 import type { SessionUser } from "@/lib/auth/session";
 import { saveUpload } from "@/lib/files/storage";
 import { notify } from "@/services/notifications.service";
+import { addMonthsIso, todayParis } from "@/lib/dates";
 
 type ExchangeInsert = typeof exchanges.$inferInsert;
 
@@ -24,6 +36,9 @@ export type ExchangeFilters = {
   storeId?: string;
   type?: ExchangeType;
   status?: ExchangeStatus;
+  // Nouveaux franchisés (étape 55) : boutiques en projet ou ouvertes depuis
+  // moins de 12 mois.
+  newFranchiseesOnly?: boolean;
 };
 
 // Rôles « siège » = tous les rôles non franchisés.
@@ -46,6 +61,25 @@ export async function listExchanges(actor: SessionUser, filters: ExchangeFilters
   if (filters.storeId) conditions.push(eq(exchanges.storeId, filters.storeId));
   if (filters.type) conditions.push(eq(exchanges.type, filters.type));
   if (filters.status) conditions.push(eq(exchanges.status, filters.status));
+  if (filters.newFranchiseesOnly) {
+    conditions.push(
+      inArray(
+        exchanges.storeId,
+        db
+          .select({ id: stores.id })
+          .from(stores)
+          .where(
+            and(
+              eq(stores.type, "FRANCHISE"),
+              or(
+                eq(stores.status, "EN_PROJET"),
+                gte(stores.openingDate, addMonthsIso(todayParis(), -12))
+              )
+            )
+          )
+      )
+    );
+  }
 
   const rows = await db.query.exchanges.findMany({
     where: conditions.length ? and(...conditions) : undefined,

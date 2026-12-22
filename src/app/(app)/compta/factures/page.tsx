@@ -32,7 +32,8 @@ import {
   ACCT_PIECE_TYPE_LABELS,
   ACCT_SOURCE_LABELS,
 } from "@/lib/labels";
-import { formatEUR } from "@/lib/money";
+import { addAmounts, formatEUR } from "@/lib/money";
+import { ViewTabs } from "@/components/view-tabs";
 
 import Link from "next/link";
 
@@ -64,6 +65,7 @@ export default async function FacturesComptaPage({
     statut?: string;
     du?: string;
     au?: string;
+    vue?: string;
   }>;
 }) {
   const user = await requireUser();
@@ -72,9 +74,17 @@ export default async function FacturesComptaPage({
 
   const today = todayParis();
   const year = today.slice(0, 4);
+  // Vues de l'arborescence DG (étape 55).
+  const view =
+    params.vue === "redevances" || params.vue === "impayes"
+      ? params.vue
+      : null;
+  // Les impayés se suivent toutes années confondues.
   const from = /^\d{4}-\d{2}-\d{2}$/.test(params.du ?? "")
     ? params.du!
-    : `${year}-01-01`;
+    : view === "impayes"
+      ? "2000-01-01"
+      : `${year}-01-01`;
   const to = /^\d{4}-\d{2}-\d{2}$/.test(params.au ?? "")
     ? params.au!
     : `${year}-12-31`;
@@ -93,18 +103,33 @@ export default async function FacturesComptaPage({
 
   const canWrite = can(user, "accounting:write");
   const [invoices, structures, result, imports] = await Promise.all([
-    listInvoices(user, {
-      q: params.q ?? null,
-      structureId,
-      accountClass,
-      status,
-      from,
-      to,
-    }),
+    listInvoices(
+      user,
+      {
+        q: params.q ?? null,
+        structureId,
+        accountClass:
+          view === "redevances" || view === "impayes" ? "PRODUIT" : accountClass,
+        status,
+        from,
+        to,
+        unpaidOnly: view === "impayes",
+        networkOnly: view === "redevances",
+      },
+      view ? 2000 : 300
+    ),
     listStructures(user, { active: "actives" }),
     computeResult(user, { from, to, structureId }),
     listImports(user, "FACTURES"),
   ]);
+  const totalHT = addAmounts(
+    ...invoices.filter((i) => i.status !== "ANNULEE").map((i) => i.amountHT)
+  );
+  const totalUnpaidTTC = addAmounts(
+    ...invoices
+      .filter((i) => i.status !== "ANNULEE" && i.status !== "PAYEE")
+      .map((i) => i.amountTTC)
+  );
   const structureOptions = structures.map((s) => ({
     id: s.id,
     code: s.code,
@@ -115,10 +140,19 @@ export default async function FacturesComptaPage({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Journal factures &amp; avoirs</h1>
+          <h1 className="text-2xl font-semibold">
+            {view === "redevances"
+              ? "Redevances et avoirs"
+              : view === "impayes"
+                ? "Impayés"
+                : "Journal factures & avoirs"}
+          </h1>
           <p className="text-sm text-muted-foreground">
-            Pièces comptables du groupe, classées 6 (charges) / 7 (produits).
-            Le statut est renseigné à la main par la comptabilité.
+            {view === "redevances"
+              ? "Factures et avoirs (classe 7) émis aux boutiques du réseau."
+              : view === "impayes"
+                ? "Factures clients impayées, en retard ou à échéance dépassée."
+                : "Pièces comptables du groupe, classées 6 (charges) / 7 (produits). Le statut est renseigné à la main par la comptabilité."}
           </p>
         </div>
         {canWrite ? (
@@ -129,6 +163,47 @@ export default async function FacturesComptaPage({
         ) : null}
       </div>
 
+      <ViewTabs
+        active={view ?? "journal"}
+        tabs={[
+          { key: "journal", label: "Journal", href: "/compta/factures" },
+          {
+            key: "redevances",
+            label: "Redevances et avoirs",
+            href: "/compta/factures?vue=redevances",
+          },
+          {
+            key: "impayes",
+            label: "Impayés",
+            href: "/compta/factures?vue=impayes",
+          },
+        ]}
+      />
+
+      {view ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Card data-testid="view-total">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground">
+                Total HT des pièces listées
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="text-2xl font-semibold tabular-nums">
+              {formatEUR(totalHT)}
+            </CardContent>
+          </Card>
+          <Card data-testid="view-unpaid">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground">
+                Restant dû TTC
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="text-2xl font-semibold tabular-nums">
+              {formatEUR(totalUnpaidTTC)}
+            </CardContent>
+          </Card>
+        </div>
+      ) : (
       <div className="grid gap-4 sm:grid-cols-3">
         <Card data-testid="result-revenue">
           <CardHeader className="pb-2">
@@ -162,8 +237,10 @@ export default async function FacturesComptaPage({
           </CardContent>
         </Card>
       </div>
+      )}
 
       <form className="flex flex-wrap items-end gap-3" method="get">
+        {view ? <input type="hidden" name="vue" value={view} /> : null}
         <div className="w-52">
           <Input
             name="q"
@@ -358,7 +435,7 @@ export default async function FacturesComptaPage({
         </CardContent>
       </Card>
 
-      {imports.length > 0 ? (
+      {!view && imports.length > 0 ? (
         <Card>
           <CardHeader>
             <CardTitle>Derniers imports du journal</CardTitle>

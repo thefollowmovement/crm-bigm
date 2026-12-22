@@ -105,6 +105,7 @@ export const VISIT_TYPE_LABELS: Record<string, string> = {
   FORMATION: "Formation",
   NOUVEAU_PRODUIT: "Nouveau produit",
   INTERVENTION: "Intervention",
+  TECHNIQUE: "Visite technique",
 };
 
 export const VISIT_STATUS_LABELS: Record<string, string> = {
@@ -364,6 +365,12 @@ export const PERMISSION_LABELS: Record<string, string> = {
   "transmission:create": "Transmissions — soumettre",
   "transmission:manage": "Transmissions — traiter",
   "audit:read": "Journal d'audit — consulter",
+  "legal:read": "Juridique — consulter",
+  "legal:write": "Juridique — gérer",
+  "network:read": "Réseau en exploitation — consulter",
+  "network:write": "Réseau en exploitation — saisir",
+  "supplier:read": "Fournisseurs — consulter",
+  "supplier:write": "Fournisseurs — gérer",
 };
 
 export const AUDIT_ACTION_LABELS: Record<string, string> = {
@@ -468,4 +475,79 @@ export const EXTERNAL_CATEGORY_LABELS: Record<string, string> = {
   INFLUENCEUR: "Influenceur",
   FRANCHISE: "Franchisé",
   AUTRE: "Autre",
+};
+
+// ── Arborescence du pôle DG (étape 55) ───────────────────────────
+
+export const SITE_DECISION_LABELS: Record<string, string> = {
+  GO: "Go",
+  NO_GO: "No go",
+};
+
+export const DIGITAL_TOOL_LABELS: Record<string, string> = {
+  POS_KDS: "POS / KDS",
+  CHECKLIST_OUVERTURE: "App checklist d'ouverture",
+  FIDELITE: "Fidélité",
+  MENU_BOARDS: "Menu boards",
+};
+
+export const STORE_TOOL_STATUS_LABELS: Record<string, string> = {
+  NON_EQUIPE: "Non équipée",
+  PLANIFIE: "Planifiée",
+  EQUIPE: "Équipée",
+};
+
+export const OPENING_PLAN_KIND_LABELS: Record<string, string> = {
+  ARCHITECTE: "Plan architecte",
+  CUISINE: "Plan cuisine",
+};
+
+export const REVIEW_STATUS_LABELS: Record<string, string> = {
+  A_VALIDER: "À valider",
+  VALIDE: "Validé",
+  REFUSE: "Refusé",
+};
+
+export const RATING_SOURCE_LABELS: Record<string, string> = {
+  GOOGLE: "Google",
+  UBER_EATS: "Uber Eats",
+  DELIVEROO: "Deliveroo",
+  JUST_EAT: "Just Eat",
+  TRIPADVISOR: "Tripadvisor",
+  AUTRE: "Autre",
+};
+
+export const LEGAL_CASE_TYPE_LABELS: Record<string, string> = {
+  MISE_EN_DEMEURE: "Mise en demeure",
+  PROCEDURE_COLLECTIVE: "Procédure collective",
+  ACCORD_TRANSACTIONNEL: "Accord transactionnel",
+  CONTENTIEUX: "Contentieux",
+  AUTRE: "Autre",
+};
+
+export const LEGAL_CASE_STATUS_LABELS: Record<string, string> = {
+  A_VALIDER: "À valider",
+  OUVERT: "Ouvert",
+  EN_COURS: "En cours",
+  CLOS: "Clos",
+};
+
+export const INCIDENT_CATEGORY_LABELS: Record<string, string> = {
+  QUALITE: "Qualité",
+  LIVRAISON: "Livraison",
+  RUPTURE: "Rupture",
+  PRIX: "Prix",
+  AUTRE: "Autre",
+};
+
+export const INCIDENT_SEVERITY_LABELS: Record<string, string> = {
+  MINEURE: "Mineure",
+  MAJEURE: "Majeure",
+  CRITIQUE: "Critique",
+};
+
+export const INCIDENT_STATUS_LABELS: Record<string, string> = {
+  OUVERT: "Ouvert",
+  EN_COURS: "En cours",
+  RESOLU: "Résolu",
 };

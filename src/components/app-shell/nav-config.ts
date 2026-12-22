@@ -11,6 +11,16 @@ import {
   ChefHat,
   Clock,
   DatabaseBackup,
+  DraftingCompass,
+  PackageX,
+  Scale,
+  ScanEye,
+  Signpost,
+  Siren,
+  Star,
+  TabletSmartphone,
+  Tags,
+  TriangleAlert,
   GraduationCap,
   Handshake,
   IdCard,
@@ -104,6 +114,30 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
+    // Réseau en exploitation (étape 55).
+    title: "Qualité réseau",
+    items: [
+      {
+        href: "/reseau/visites-mystere",
+        label: "Visites mystère",
+        icon: ScanEye,
+        permission: "network:read",
+      },
+      {
+        href: "/reseau/notes-clients",
+        label: "Notes clients",
+        icon: Star,
+        permission: "network:read",
+      },
+      {
+        href: "/reseau/alertes-franchises",
+        label: "Franchisés en alerte",
+        icon: TriangleAlert,
+        permission: "network:read",
+      },
+    ],
+  },
+  {
     title: "Animation",
     items: [
       {
@@ -162,6 +196,24 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { href: "/achats", label: "Achats DPS", icon: ShoppingCart, permission: "purchase:read" },
       { href: "/foodcost", label: "Food Cost", icon: ChefHat, permission: "foodcost:read" },
+      {
+        href: "/achats/mercuriale",
+        label: "Mercuriale",
+        icon: Tags,
+        permission: "foodcost:read",
+      },
+      {
+        href: "/fournisseurs/dereferencements",
+        label: "Déréférencements",
+        icon: PackageX,
+        permission: "supplier:read",
+      },
+      {
+        href: "/fournisseurs/incidents",
+        label: "Incidents fournisseurs",
+        icon: Siren,
+        permission: "supplier:read",
+      },
     ],
   },
   {
@@ -204,6 +256,18 @@ export const NAV_SECTIONS: NavSection[] = [
         label: "Ouvertures",
         icon: Rocket,
         permission: "opening:read",
+      },
+      {
+        href: "/developpement/ouvertures/plans",
+        label: "Plans architecte & cuisine",
+        icon: DraftingCompass,
+        permission: "opening:read",
+      },
+      {
+        href: "/developpement/sites",
+        label: "Sites à l'étude",
+        icon: Signpost,
+        permission: "development:read",
       },
       {
         href: "/developpement/prospects",
@@ -253,6 +317,13 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { href: "/tickets", label: "Tickets", icon: Ticket, permission: "ticket:read" },
       { href: "/documents", label: "Documents", icon: FolderOpen, permission: "document:read" },
+      { href: "/juridique", label: "Juridique", icon: Scale, permission: "legal:read" },
+      {
+        href: "/outils/pos-kds",
+        label: "Outils & digital",
+        icon: TabletSmartphone,
+        permission: "software:read",
+      },
     ],
   },
   {

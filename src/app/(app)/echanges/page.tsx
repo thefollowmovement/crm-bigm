@@ -7,6 +7,7 @@ import { EXCHANGE_STATUS_LABELS, EXCHANGE_TYPE_LABELS } from "@/lib/labels";
 import { listExchanges } from "@/services/exchanges.service";
 import { listStores } from "@/services/stores.service";
 import { AccessDenied } from "@/components/access-denied";
+import { ViewTabs } from "@/components/view-tabs";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -38,7 +39,8 @@ export default async function EchangesPage({
   const type = TYPE_VALUES.find((t) => t === params.type);
   const status = STATUS_VALUES.find((s) => s === params.statut);
 
-  const rows = await listExchanges(user, { type, status });
+  const newFranchiseesOnly = params.reseau === "nouveaux";
+  const rows = await listExchanges(user, { type, status, newFranchiseesOnly });
   const canWrite = can(user, "exchange:write");
   // Boutiques du dialog de création — listStores est déjà scopé : un
   // franchisé ne reçoit que les boutiques de sa société.
@@ -56,7 +58,11 @@ export default async function EchangesPage({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Échanges franchisés</h1>
+          <h1 className="text-2xl font-semibold">
+            {newFranchiseesOnly
+              ? "Échanges avec les nouveaux franchisés"
+              : "Échanges franchisés"}
+          </h1>
           <p className="text-sm text-muted-foreground">
             {rows.length} échange{rows.length > 1 ? "s" : ""} — demandes, litiges et
             décisions du réseau.
@@ -65,6 +71,17 @@ export default async function EchangesPage({
         {canWrite ? <NewExchangeDialog stores={storeOptions} /> : null}
       </div>
 
+      <ViewTabs
+        active={newFranchiseesOnly ? "nouveaux" : "tous"}
+        tabs={[
+          { key: "tous", label: "Tout le réseau", href: "/echanges" },
+          {
+            key: "nouveaux",
+            label: "Nouveaux franchisés",
+            href: "/echanges?reseau=nouveaux",
+          },
+        ]}
+      />
       <ExchangeListFilters current={{ type, statut: status }} />
 
       <div className="rounded-xl border bg-card">

@@ -9,6 +9,7 @@ import { listTrainings } from "@/services/trainings.service";
 import { listAssignableUsers } from "@/services/action-plans.service";
 import { listStores } from "@/services/stores.service";
 import { AccessDenied } from "@/components/access-denied";
+import { ViewTabs } from "@/components/view-tabs";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -53,8 +54,10 @@ export default async function FormationsPage({
       ? params.boutique
       : undefined;
 
+  const franchiseOnly = params.public === "franchises";
+
   const [trainingList, trainers] = await Promise.all([
-    listTrainings(user, { storeId }),
+    listTrainings(user, { storeId, franchiseOnly }),
     canWrite ? listAssignableUsers(user) : Promise.resolve([]),
   ]);
 
@@ -62,7 +65,9 @@ export default async function FormationsPage({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Formations</h1>
+          <h1 className="text-2xl font-semibold">
+            {franchiseOnly ? "Formations franchisés" : "Formations"}
+          </h1>
           <p className="text-sm text-muted-foreground">
             Formations par boutique : participants, compte rendu, documents
             remis et signés, validation.
@@ -78,6 +83,18 @@ export default async function FormationsPage({
           />
         ) : null}
       </div>
+
+      <ViewTabs
+        active={franchiseOnly ? "franchises" : "toutes"}
+        tabs={[
+          { key: "toutes", label: "Toutes", href: "/animation/formations" },
+          {
+            key: "franchises",
+            label: "Franchisés",
+            href: "/animation/formations?public=franchises",
+          },
+        ]}
+      />
 
       <div className="rounded-xl border bg-card">
         <Table data-testid="trainings-table">

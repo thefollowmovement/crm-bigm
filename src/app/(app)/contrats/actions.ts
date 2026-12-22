@@ -31,6 +31,8 @@ const contractSchema = z.object({
   alertMonthsBefore: z.coerce.number().int().min(0).max(24),
   parentContractId: z.string().uuid().nullable(),
   notes: z.string().nullable(),
+  terminationDate: dateString,
+  terminationReason: z.string().nullable(),
 });
 
 function prepareContract(formData: FormData) {
@@ -46,6 +48,8 @@ function prepareContract(formData: FormData) {
     alertMonthsBefore: formData.get("alertMonthsBefore") ?? 6,
     parentContractId: value("parentContractId"),
     notes: value("notes"),
+    terminationDate: value("terminationDate"),
+    terminationReason: value("terminationReason"),
   };
 }
 

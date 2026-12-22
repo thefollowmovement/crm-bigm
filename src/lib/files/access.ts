@@ -11,6 +11,7 @@ import {
   documentVersions,
   employees,
   exchangeMessages,
+  openingPlans,
   openingSteps,
   fileAttachments,
   storeVisits,
@@ -230,6 +231,28 @@ export async function canDownloadFile(
         return { allowed: true, audit: true };
       }
       return deny;
+    }
+    case "OPENING_PLAN": {
+      // Plans architecte / cuisine (étape 55) : périmètre boutique.
+      if (!can(user, "opening:read")) return deny;
+      const plan = await db.query.openingPlans.findFirst({
+        where: eq(openingPlans.id, attachment.entityId ?? ""),
+        with: { project: { columns: { storeId: true } } },
+      });
+      if (!plan || !(await storeAllowed(user, plan.project.storeId))) return deny;
+      return { allowed: true, audit: false };
+    }
+    case "MYSTERY_VISIT": {
+      if (!can(user, "network:read")) return deny;
+      return { allowed: true, audit: false };
+    }
+    case "LEGAL_CASE": {
+      if (!can(user, "legal:read")) return deny;
+      return { allowed: true, audit: true };
+    }
+    case "SUPPLIER_INCIDENT": {
+      if (!can(user, "supplier:read")) return deny;
+      return { allowed: true, audit: false };
     }
     case "FRANCHISEE": {
       if (user.role === "FRANCHISE") {

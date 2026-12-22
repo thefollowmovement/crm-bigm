@@ -40,6 +40,8 @@ export type ContractFormValues = {
   alertMonthsBefore: number;
   parentContractId: string | null;
   notes: string | null;
+  terminationDate?: string | null;
+  terminationReason?: string | null;
 };
 
 export function ContractFormFields({ contract }: { contract: ContractFormValues }) {
@@ -127,6 +129,25 @@ export function ContractFormFields({ contract }: { contract: ContractFormValues 
       <div className="space-y-1.5">
         <Label htmlFor="notes">Notes</Label>
         <Textarea id="notes" name="notes" rows={2} defaultValue={contract.notes ?? ""} />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="terminationDate">Résiliation — date d&apos;effet</Label>
+          <Input
+            id="terminationDate"
+            name="terminationDate"
+            type="date"
+            defaultValue={contract.terminationDate ?? ""}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="terminationReason">Résiliation — motif</Label>
+          <Input
+            id="terminationReason"
+            name="terminationReason"
+            defaultValue={contract.terminationReason ?? ""}
+          />
+        </div>
       </div>
       <input
         type="hidden"

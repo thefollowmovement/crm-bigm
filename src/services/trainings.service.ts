@@ -80,6 +80,8 @@ export function canTransitionTraining(
 export type TrainingFilters = {
   storeId?: string;
   status?: TrainingStatus;
+  // Formations des boutiques franchisées uniquement (étape 55).
+  franchiseOnly?: boolean;
 };
 
 export async function listTrainings(actor: SessionUser, filters: TrainingFilters = {}) {
@@ -87,6 +89,17 @@ export async function listTrainings(actor: SessionUser, filters: TrainingFilters
   const conditions: SQL[] = [];
   if (filters.storeId) conditions.push(eq(trainings.storeId, filters.storeId));
   if (filters.status) conditions.push(eq(trainings.status, filters.status));
+  if (filters.franchiseOnly) {
+    conditions.push(
+      inArray(
+        trainings.storeId,
+        db
+          .select({ id: stores.id })
+          .from(stores)
+          .where(eq(stores.type, "FRANCHISE"))
+      )
+    );
+  }
 
   const scoped = await accessibleStoreIds(actor);
   if (scoped !== null) {

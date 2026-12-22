@@ -1,6 +1,16 @@
 import "server-only";
 
-import { and, asc, eq, inArray, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  inArray,
+  isNotNull,
+  lte,
+  ne,
+  or,
+  type SQL,
+} from "drizzle-orm";
 
 import { db } from "@/lib/db/client";
 import { contracts, fileAttachments, stores } from "@/db/schema";
@@ -13,6 +23,7 @@ import {
 } from "@/lib/authz/guards";
 import type { SessionUser } from "@/lib/auth/session";
 import { saveUpload } from "@/lib/files/storage";
+import { addMonthsIso, todayParis } from "@/lib/dates";
 
 type ContractInsert = typeof contracts.$inferInsert;
 
@@ -27,12 +38,20 @@ export type ContractInput = {
   alertMonthsBefore: number;
   parentContractId: string | null;
   notes: string | null;
+  terminationDate?: string | null;
+  terminationReason?: string | null;
 };
+
+// Vues de l'arborescence DG (étape 55).
+export type ContractView = "renouvellements" | "avenants" | "resiliations";
 
 // Vue transverse triée par échéance (page /contrats).
 export async function listContracts(
   actor: SessionUser,
-  filters: { status?: NonNullable<ContractInsert["status"]> } = {}
+  filters: {
+    status?: NonNullable<ContractInsert["status"]>;
+    view?: ContractView;
+  } = {}
 ) {
   assertCan(actor, "contract:read");
   const conditions: SQL[] = [];
@@ -42,6 +61,31 @@ export async function listContracts(
     conditions.push(inArray(contracts.storeId, scoped));
   }
   if (filters.status) conditions.push(eq(contracts.status, filters.status));
+  if (filters.view === "avenants") {
+    conditions.push(eq(contracts.type, "AVENANT"));
+  }
+  if (filters.view === "resiliations") {
+    conditions.push(
+      or(
+        eq(contracts.status, "RESILIE"),
+        isNotNull(contracts.terminationDate)
+      )!
+    );
+  }
+  if (filters.view === "renouvellements") {
+    // À renouveler : fin dans les 12 mois (ou dépassée) sur un contrat encore
+    // en cours, ainsi que les contrats déjà marqués renouvelés.
+    conditions.push(
+      or(
+        eq(contracts.status, "RENOUVELE"),
+        and(
+          inArray(contracts.status, ["ACTIF", "EXPIRE"]),
+          ne(contracts.type, "AVENANT"),
+          lte(contracts.endDate, addMonthsIso(todayParis(), 12))
+        )
+      )!
+    );
+  }
 
   return db.query.contracts.findMany({
     where: conditions.length ? and(...conditions) : undefined,

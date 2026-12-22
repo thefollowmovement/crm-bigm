@@ -6,6 +6,7 @@ import { db } from "@/lib/db/client";
 import { documentFolders, documentVersions, documents } from "@/db/schema";
 import { auditedDelete, auditedInsert, auditedUpdate } from "@/lib/db/audited";
 import { assertCan, ForbiddenError } from "@/lib/authz/guards";
+import { can } from "@/lib/authz/permissions";
 import type { SessionUser } from "@/lib/auth/session";
 import { saveUpload } from "@/lib/files/storage";
 
@@ -196,11 +197,62 @@ export async function renameFolder(
   return auditedUpdate({ id: actor.id }, documentFolders, folderId, { name });
 }
 
+// Rubriques système de l'arborescence DG (étape 55) : un dossier adressable
+// par clé, créé à la première visite par un gestionnaire de dossiers.
+export const SYSTEM_FOLDERS = {
+  "cahier-amenagement": {
+    key: "CAHIER_AMENAGEMENT",
+    name: "Cahier des charges d'aménagement",
+  },
+  "manuel-savoir-faire": {
+    key: "MANUEL_SAVOIR_FAIRE",
+    name: "Manuel du savoir-faire BIG M",
+  },
+} as const;
+
+export type SystemFolderSlug = keyof typeof SYSTEM_FOLDERS;
+
+export async function ensureSystemFolder(
+  actor: SessionUser,
+  slug: SystemFolderSlug
+): Promise<string | null> {
+  assertCan(actor, "document:read");
+  const { key, name } = SYSTEM_FOLDERS[slug];
+  const existing = await db.query.documentFolders.findFirst({
+    where: eq(documentFolders.systemKey, key),
+  });
+  if (existing) return existing.id;
+  if (!can(actor, "document:folder")) return null;
+  // Un dossier racine du même nom, créé à la main, est repris tel quel.
+  const sameName = await db.query.documentFolders.findFirst({
+    where: and(
+      eq(documentFolders.name, name),
+      isNull(documentFolders.parentId)
+    ),
+  });
+  if (sameName) {
+    await auditedUpdate({ id: actor.id }, documentFolders, sameName.id, {
+      systemKey: key,
+    });
+    return sameName.id;
+  }
+  const folder = await auditedInsert({ id: actor.id }, documentFolders, {
+    name,
+    parentId: null,
+    systemKey: key,
+    createdById: actor.id,
+  });
+  return folder.id;
+}
+
 // Suppression uniquement à vide : ni sous-dossier, ni document (pas de
 // suppression en cascade silencieuse dans une bibliothèque de référence).
 export async function deleteFolder(actor: SessionUser, folderId: string) {
   assertCan(actor, "document:folder");
-  await assertFolderExists(folderId);
+  const folder = await assertFolderExists(folderId);
+  if (folder.systemKey) {
+    throw new Error("Cette rubrique fait partie de l'arborescence : elle ne peut pas être supprimée.");
+  }
   const [child, doc] = await Promise.all([
     db.query.documentFolders.findFirst({
       where: eq(documentFolders.parentId, folderId),

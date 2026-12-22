@@ -133,6 +133,17 @@ export default async function ContractDetailPage({
                   </ul>
                 </div>
               ) : null}
+              {contract.terminationDate || contract.terminationReason ? (
+                <p className="mt-4 text-sm" data-testid="contract-termination">
+                  Résiliation
+                  {contract.terminationDate
+                    ? ` au ${formatDateFr(contract.terminationDate)}`
+                    : ""}
+                  {contract.terminationReason
+                    ? ` — ${contract.terminationReason}`
+                    : ""}
+                </p>
+              ) : null}
               {contract.notes ? (
                 <p className="mt-4 whitespace-pre-wrap text-sm">{contract.notes}</p>
               ) : null}
@@ -158,6 +169,8 @@ export default async function ContractDetailPage({
                     alertMonthsBefore: contract.alertMonthsBefore,
                     parentContractId: contract.parentContractId,
                     notes: contract.notes,
+                    terminationDate: contract.terminationDate,
+                    terminationReason: contract.terminationReason,
                   }}
                 />
               </CardContent>

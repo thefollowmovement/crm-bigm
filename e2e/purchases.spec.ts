@@ -18,7 +18,11 @@ test("la compta saisit un achat DPS et lit le ratio achats/CA", async ({
   await page.getByTestId("new-purchase-button").click();
   await page.getByTestId("purchase-depot-select").click();
   await page.getByRole("option", { name: /DPS-PARIS/ }).click();
-  await page.getByLabel("Date").fill("2026-08-15");
+  // Date du jour : la page affiche le mois courant.
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Paris",
+  }).format(new Date());
+  await page.getByLabel("Date").fill(today);
   await page.getByLabel("Référence (BL / facture)").fill("BL-E2E-1");
   await page.getByLabel("Montant (€)").fill("479,50");
   await page.getByTestId("purchase-submit").click();

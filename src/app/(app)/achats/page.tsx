@@ -15,6 +15,7 @@ import {
 import { purchaseThresholds } from "@/lib/jobs/purchase-anomaly";
 import { listStores } from "@/services/stores.service";
 import { AccessDenied } from "@/components/access-denied";
+import { ViewTabs } from "@/components/view-tabs";
 import { InfoHint } from "@/components/info-hint";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -106,6 +107,16 @@ export default async function AchatsPage({
           />
         ) : null}
       </div>
+
+      {can(user, "foodcost:read") ? (
+        <ViewTabs
+          active="achats"
+          tabs={[
+            { key: "mercuriale", label: "Mercuriale", href: "/achats/mercuriale" },
+            { key: "achats", label: "Achats DPS", href: "/achats" },
+          ]}
+        />
+      ) : null}
 
       <PurchaseFilters
         stores={stores.map((s) => ({ id: s.id, label: `${s.code} — ${s.name}` }))}

@@ -73,6 +73,12 @@ export type Permission =
   | "transmission:create"
   | "transmission:manage"
   | "provider:portal"
+  | "legal:read"
+  | "legal:write"
+  | "network:read"
+  | "network:write"
+  | "supplier:read"
+  | "supplier:write"
   | "audit:read";
 
 export type Role = SessionUser["role"];
@@ -150,6 +156,14 @@ const ALL: readonly Permission[] = [
   // la compta (et la direction) traite (étape 48).
   "transmission:create",
   "transmission:manage",
+  // Arborescence DG (étape 55) : dossiers juridiques, qualité du réseau en
+  // exploitation (visites mystère, notes clients, alertes) et fournisseurs.
+  "legal:read",
+  "legal:write",
+  "network:read",
+  "network:write",
+  "supplier:read",
+  "supplier:write",
   "audit:read",
 ];
 
@@ -205,6 +219,10 @@ export const PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     "transmission:create",
     "transmission:manage",
     "software:read",
+    // Impayés → mises en demeure : la compta suit les dossiers juridiques.
+    "legal:read",
+    "legal:write",
+    "supplier:read",
   ]),
   RH: new Set([
     "store:read",
@@ -258,6 +276,10 @@ export const PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     "opening:checklist",
     "transmission:create",
     "software:read",
+    "network:read",
+    "network:write",
+    "supplier:read",
+    "supplier:write",
   ]),
   COMMUNICATION: new Set([
     "store:read",
@@ -279,6 +301,7 @@ export const PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     "opening:checklist",
     "transmission:create",
     "software:read",
+    "network:read",
   ]),
   DEVELOPPEMENT: new Set([
     "store:read",
@@ -309,6 +332,7 @@ export const PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     "resale:write",
     "transmission:create",
     "software:read",
+    "network:read",
   ]),
   FRANCHISE: new Set([
     "store:read",

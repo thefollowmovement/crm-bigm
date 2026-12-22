@@ -112,6 +112,7 @@ export default async function SoftwarePage() {
                           url: sw.url,
                           ownerId: sw.ownerId,
                           accessLevelNotes: sw.accessLevelNotes,
+                          toolKey: sw.toolKey,
                         }}
                       />
                     </TableCell>

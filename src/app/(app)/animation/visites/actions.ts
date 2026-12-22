@@ -25,6 +25,7 @@ const visitTypeSchema = z.enum([
   "OUVERTURE",
   "FORMATION",
   "NOUVEAU_PRODUIT",
+  "TECHNIQUE",
   "INTERVENTION",
 ]);
 

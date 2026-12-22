@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionState } from "@/lib/actions/safe-action";
+import { DIGITAL_TOOL_LABELS } from "@/lib/labels";
 
 import {
   createSoftwareAction,
@@ -40,6 +41,7 @@ export type SoftwareFormValues = {
   url: string | null;
   ownerId: string | null;
   accessLevelNotes: string | null;
+  toolKey?: string | null;
 };
 
 function useToasted(state: ActionState, onSuccess?: () => void) {
@@ -96,6 +98,22 @@ function SoftwareFields({
             </SelectContent>
           </Select>
         </div>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="sw-tool">Rubrique « Outils et digital »</Label>
+        <select
+          id="sw-tool"
+          name="toolKey"
+          defaultValue={values?.toolKey ?? "none"}
+          className="h-9 w-full rounded-xl border border-input bg-transparent px-3 text-sm"
+        >
+          <option value="none">—</option>
+          {Object.entries(DIGITAL_TOOL_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="sw-access">Niveaux d&apos;accès (notes)</Label>

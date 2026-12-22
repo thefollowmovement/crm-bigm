@@ -57,6 +57,23 @@ describe("matrice de permissions", () => {
     ).toBe(true);
   });
 
+  it("arborescence DG : juridique, réseau et fournisseurs cloisonnés", () => {
+    const readers: Record<string, Role[]> = {
+      "legal:read": ["ADMIN", "DIRECTION", "COMPTABILITE"],
+      "network:write": ["ADMIN", "DIRECTION", "ANIMATION"],
+      "supplier:write": ["ADMIN", "DIRECTION", "ANIMATION"],
+    };
+    for (const [permission, allowed] of Object.entries(readers)) {
+      for (const role of ROLES) {
+        expect(can({ role }, permission as Permission)).toBe(allowed.includes(role));
+      }
+    }
+    for (const role of ["FRANCHISE", "SALARIE", "PRESTATAIRE"] as const) {
+      expect(can({ role }, "network:read")).toBe(false);
+      expect(can({ role }, "supplier:read")).toBe(false);
+    }
+  });
+
   it("écarts dynamiques : retrait, octroi, retour au défaut, ADMIN immunisé", () => {
     // Retrait d'une permission que la matrice accorde.
     expect(

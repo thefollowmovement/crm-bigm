@@ -32,6 +32,7 @@ export type SoftwareInput = {
   url: string | null;
   ownerId: string | null;
   accessLevelNotes: string | null;
+  toolKey?: (typeof softwareRegistry.$inferSelect)["toolKey"];
 };
 
 export async function createSoftware(actor: SessionUser, input: SoftwareInput) {

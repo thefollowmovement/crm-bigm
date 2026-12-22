@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, inArray, lt, lte, or, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db/client";
 import {
@@ -17,7 +17,7 @@ import {
   type ParsedInvoiceRow,
 } from "@/lib/import/invoices-import";
 import { readTabularFile } from "@/lib/import/tabular";
-import { formatDateFr } from "@/lib/dates";
+import { formatDateFr, todayParis } from "@/lib/dates";
 import { formatEUR, fromCents, toCents } from "@/lib/money";
 import { sendReminderEmail } from "@/services/email.service";
 import type { SessionUser } from "@/lib/auth/session";
@@ -38,6 +38,10 @@ export type InvoiceFilters = {
   invoiceType?: AcctInvoice["invoiceType"] | null;
   from?: string | null; // YYYY-MM-DD inclus
   to?: string | null;
+  // Vues de l'arborescence DG (étape 55) : impayés (statut impayé/en retard,
+  // ou échéance dépassée) et facturation des boutiques du réseau.
+  unpaidOnly?: boolean;
+  networkOnly?: boolean;
 };
 
 export async function listInvoices(
@@ -64,6 +68,28 @@ export async function listInvoices(
     conditions.push(eq(acctInvoices.invoiceType, filters.invoiceType));
   if (filters.from) conditions.push(gte(acctInvoices.pieceDate, filters.from));
   if (filters.to) conditions.push(lte(acctInvoices.pieceDate, filters.to));
+  if (filters.unpaidOnly) {
+    conditions.push(
+      or(
+        inArray(acctInvoices.status, ["IMPAYEE", "EN_RETARD"]),
+        and(
+          eq(acctInvoices.status, "EN_ATTENTE"),
+          lt(acctInvoices.dueDate, todayParis())
+        )
+      )!
+    );
+  }
+  if (filters.networkOnly) {
+    conditions.push(
+      inArray(
+        acctInvoices.structureId,
+        db
+          .select({ id: acctStructures.id })
+          .from(acctStructures)
+          .where(inArray(acctStructures.type, ["BOUTIQUE", "TAWILA"]))
+      )
+    );
+  }
 
   const invoices = await db.query.acctInvoices.findMany({
     where: conditions.length ? and(...conditions) : undefined,

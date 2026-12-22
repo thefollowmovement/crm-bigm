@@ -7,6 +7,7 @@ import { daysBetweenIso, formatDateFr, todayParis } from "@/lib/dates";
 import { CONTRACT_STATUS_LABELS, CONTRACT_TYPE_LABELS } from "@/lib/labels";
 import { listContracts } from "@/services/contracts.service";
 import { AccessDenied } from "@/components/access-denied";
+import { ViewTabs } from "@/components/view-tabs";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -31,11 +32,19 @@ function ExpiryBadge({ endDate, today }: { endDate: string | null; today: string
   return <span className="text-muted-foreground">{formatDateFr(endDate)}</span>;
 }
 
-export default async function ContratsPage() {
+const VIEWS = ["renouvellements", "avenants", "resiliations"] as const;
+
+export default async function ContratsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ vue?: string }>;
+}) {
   const user = await requireUser();
   if (!can(user, "contract:read")) return <AccessDenied />;
 
-  const rows = await listContracts(user);
+  const { vue } = await searchParams;
+  const view = VIEWS.find((v) => v === vue);
+  const rows = await listContracts(user, { view });
   const today = todayParis();
 
   return (
@@ -47,6 +56,24 @@ export default async function ContratsPage() {
           avant la fin (paramétrable par contrat).
         </p>
       </div>
+
+      <ViewTabs
+        active={view ?? "tous"}
+        tabs={[
+          { key: "tous", label: "Tous", href: "/contrats" },
+          {
+            key: "renouvellements",
+            label: "Renouvellements",
+            href: "/contrats?vue=renouvellements",
+          },
+          { key: "avenants", label: "Avenants", href: "/contrats?vue=avenants" },
+          {
+            key: "resiliations",
+            label: "Résiliations",
+            href: "/contrats?vue=resiliations",
+          },
+        ]}
+      />
 
       <div className="rounded-xl border bg-card">
         <Table>
@@ -91,7 +118,21 @@ export default async function ContratsPage() {
                     {formatDateFr(contract.startDate)}
                   </TableCell>
                   <TableCell>
-                    <ExpiryBadge endDate={contract.endDate} today={today} />
+                    {view === "resiliations" ? (
+                      <span>
+                        Résilié
+                        {contract.terminationDate
+                          ? ` au ${formatDateFr(contract.terminationDate)}`
+                          : ""}
+                        {contract.terminationReason ? (
+                          <span className="block text-xs text-muted-foreground">
+                            {contract.terminationReason}
+                          </span>
+                        ) : null}
+                      </span>
+                    ) : (
+                      <ExpiryBadge endDate={contract.endDate} today={today} />
+                    )}
                   </TableCell>
                 </TableRow>
               ))

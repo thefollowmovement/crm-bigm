@@ -19,6 +19,9 @@ const softwareFields = z.object({
   url: z.string().trim().url("URL invalide").nullable(),
   ownerId: z.string().uuid().nullable(),
   accessLevelNotes: z.string().trim().nullable(),
+  toolKey: z
+    .enum(["POS_KDS", "CHECKLIST_OUVERTURE", "FIDELITE", "MENU_BOARDS"])
+    .nullable(),
 });
 
 function prepareSoftware(formData: FormData) {
@@ -28,6 +31,7 @@ function prepareSoftware(formData: FormData) {
     url: nullable(formData.get("url")),
     ownerId: nullable(formData.get("ownerId")),
     accessLevelNotes: nullable(formData.get("accessLevelNotes")),
+    toolKey: nullable(formData.get("toolKey")),
   };
 }
 

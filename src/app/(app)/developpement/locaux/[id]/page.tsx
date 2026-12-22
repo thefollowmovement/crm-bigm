@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { requireUser } from "@/lib/auth/current-user";
 import { can } from "@/lib/authz/permissions";
-import { PREMISES_STATUS_LABELS } from "@/lib/labels";
+import { PREMISES_STATUS_LABELS, SITE_DECISION_LABELS } from "@/lib/labels";
 import { listAgents } from "@/services/prospects.service";
 import { getPremises } from "@/services/premises.service";
 import { AccessDenied } from "@/components/access-denied";
@@ -38,6 +38,11 @@ export default async function PremisesDetailPage({
         </h1>
         <Badge variant="secondary">{PREMISES_STATUS_LABELS[premises.status]}</Badge>
         {premises.agent ? <Badge variant="outline">{premises.agent.name}</Badge> : null}
+        {premises.decision ? (
+          <Badge variant={premises.decision === "GO" ? "success" : "destructive"}>
+            Décision : {SITE_DECISION_LABELS[premises.decision]}
+          </Badge>
+        ) : null}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
