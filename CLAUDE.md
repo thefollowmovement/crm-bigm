@@ -324,6 +324,30 @@ Reste hors périmètre : la « V2 » (pôle 15 « Modules complémentaires » du
 §24 : HACCP, litiges, assurances, maintenance, parc matériel, notes
 plateformes…) — nouveau devis.
 
+**ARBORESCENCE DU PÔLE DG LIVRÉE (étapes 55-56, demande de la direction
+générale)** : modules ajoutés — juridique (`legalCases` « JUR-… » +
+`legalCaseEvents`, accord transactionnel validé par la direction,
+`/juridique`, `legal:*` compta+direction) · réseau en exploitation
+(`mysteryVisits` Qualimetrie, `customerRatings`, « franchisés en alerte »
+DÉRIVÉ par `computeStoreAlerts`, `/reseau/*`, `network:*`) · fournisseurs
+(`supplierIncidents`, `delistings` validés par la direction,
+`/fournisseurs/*`, `supplier:*`) + mercuriale `/achats/mercuriale`
+(`foodcost:read`, jamais le franchisé) · outils digitaux (`storeTools`,
+`/outils/[outil]`, `software:*`) · plans architecte/cuisine versionnés
+(`openingPlans`) · go / no go des locaux (`premises.decision`) · rubriques
+documentaires système (`documentFolders.systemKey`,
+`/documents/rubrique/[slug]`) · vues filtrées `?vue=` / `?reseau=` /
+`?public=` sur contrats, échanges, formations, journal comptable.
+**Menu** : ADMIN et DIRECTION voient l'arborescence DG
+(`components/app-shell/dg-nav-config.ts`, groupes repliables, le reste sous
+« Autres modules ») ; les autres rôles gardent `nav-config.ts`. Une nouvelle
+entrée de menu s'ajoute dans `nav-config.ts`, et dans
+`DG_COVERED_HREFS` si l'arborescence la couvre. `/dg/a-valider` (pastille
+= décisions en attente) et `/dg/alertes` (`services/dg.service.ts`,
+`direction:cockpit`). Composants génériques réutilisables :
+`form-dialog.tsx`, `form-fields.tsx`, `view-tabs.tsx`,
+`lib/actions/fields.ts`.
+
 **Process par étape (non négociable)** : implémenter (nouvelle table = ajout
 dans `src/db/schema.ts` + `npm run db:generate`, jamais de SQL à la main) →
 `npm run gate` (ou `gate:full` si UI) vert → commit en français « Étape N : … »

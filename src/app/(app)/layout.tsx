@@ -1,7 +1,9 @@
 import { requireUser } from "@/lib/auth/current-user";
 import { can, type Permission } from "@/lib/authz/permissions";
 import { ROLE_LABELS } from "@/lib/labels";
+import { countPendingValidations } from "@/services/dg.service";
 import { countClaimsToProcess } from "@/services/expense-claims.service";
+import { DG_NAV_GROUPS } from "@/components/app-shell/dg-nav-config";
 import { NAV_SECTIONS } from "@/components/app-shell/nav-config";
 import { NotificationBell } from "@/components/app-shell/notification-bell";
 import { Sidebar } from "@/components/app-shell/sidebar";
@@ -16,24 +18,31 @@ export default async function AppLayout({
   // Vérification autoritaire de session pour toute la zone applicative.
   const user = await requireUser();
 
-  const allowedHrefs = NAV_SECTIONS.flatMap((s) =>
-    s.items
-      .filter(
-        (item) =>
-          item.permission === null || can(user, item.permission as Permission)
-      )
-      .map((item) => item.href)
-  );
+  // Menu selon l'arborescence DG (étape 56) pour la direction générale.
+  const dg = user.role === "ADMIN" || user.role === "DIRECTION";
+
+  const allowedHrefs = [
+    ...NAV_SECTIONS.flatMap((s) => s.items),
+    ...(dg ? DG_NAV_GROUPS.flatMap((g) => g.items) : []),
+  ]
+    .filter(
+      (item) =>
+        item.permission === null || can(user, item.permission as Permission)
+    )
+    .map((item) => item.href);
 
   // Pastilles de compteur (étape 54) : notes de frais validées à rembourser.
   const badges: Record<string, number> = {};
   if (can(user, "accounting:read")) {
     badges["/compta/notes-de-frais"] = await countClaimsToProcess(user);
   }
+  if (dg && can(user, "direction:cockpit")) {
+    badges["/dg/a-valider"] = await countPendingValidations(user);
+  }
 
   return (
     <div className="flex min-h-screen">
-      <Sidebar allowedHrefs={allowedHrefs} badges={badges} />
+      <Sidebar allowedHrefs={allowedHrefs} badges={badges} dg={dg} />
       <div className="flex min-w-0 flex-1 flex-col">
         {user.impersonatorUserId ? (
           <div

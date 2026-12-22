@@ -9,18 +9,19 @@
 > externe sécurisé, imports calés sur les exports réels du client)
 > + étapes 51 à 54 : le journal comptable devient LA source des stats
 > (le module Finances historique est supprimé), espace prestataires
-> (rôle PRESTATAIRE), notes de frais des visites, éditeur de texte riche.
+> (rôle PRESTATAIRE), notes de frais des visites, éditeur de texte riche
+> + étapes 55 et 56 : arborescence du pôle DG (menu dédié, « À valider »,
+> « Alertes », juridique, qualité réseau, fournisseurs, outils digitaux).
 
 ## Vue d'ensemble
 
 - **Stack** : Next.js 15 (App Router, TypeScript strict) · PostgreSQL 16 ·
   Drizzle ORM · Tailwind v4 · composants shadcn maison · recharts (graphiques).
-- **Volumétrie** : 73 tables · 60 enums · 33 migrations · 45 services ·
-  70 pages · 67 permissions · 10 rôles (+ rôles personnalisés dynamiques) ·
-  8 jobs cron · 182 tests unitaires · 157 tests d'intégration ·
-  98 parcours e2e Playwright.
+- **Volumétrie** : 81 tables · 71 enums · 34 migrations · 51 services ·
+  85 pages · 72 permissions · 10 rôles (+ rôles personnalisés dynamiques) ·
+  8 jobs cron · tests unitaires, d'intégration et parcours e2e Playwright.
 - **Branche de travail** : `claude/crm-interne-plan-docker-s3neyk`
-  (commits « Étape 1 » à « Étape 54 », un commit par étape, gate complet vert
+  (commits « Étape 1 » à « Étape 56 », un commit par étape, gate complet vert
   avant chacun).
 
 ## Architecture en couches (règles non négociables du CLAUDE.md)
@@ -54,6 +55,42 @@ l'écriture ET avant tout `dangerouslySetInnerHTML`) +
 dépendance, images uniquement par référence `/api/files/…`).
 
 ## Cartographie fonctionnelle (navigation → pages → accès)
+
+### Menu du pôle DG (étape 56 — rôles ADMIN et DIRECTION)
+
+Reproduit l'arborescence transmise par la direction générale
+(`src/components/app-shell/dg-nav-config.ts`). Les modules hors arborescence
+restent sous « Autres modules ». Les autres rôles gardent le menu par pôles.
+
+| Rubrique DG | Entrée → page |
+|---|---|
+| Tableau de bord | À valider `/dg/a-valider` · Alertes `/dg/alertes` · Indicateurs `/direction/cockpit` |
+| Développement réseau | Échanges avec les nouveaux franchisés `/echanges?reseau=nouveaux` (projets + ouvertures de moins de 12 mois) |
+| Contrats | Renouvellements · Avenants · Résiliations `/contrats?vue=…` |
+| Ouvertures | Plans architecte et cuisine `/developpement/ouvertures/plans` · Cahier des charges `/documents/rubrique/cahier-amenagement` · Visites techniques `/animation/visites?type=TECHNIQUE` |
+| Réseau en exploitation | `/reseau/visites-mystere` · `/reseau/notes-clients` · `/reseau/alertes-franchises` |
+| Finance | Redevances et avoirs `/compta/factures?vue=redevances` · Accords `/juridique?type=ACCORD_TRANSACTIONNEL` · Impayés `/compta/factures?vue=impayes` |
+| Juridique | `/juridique?type=MISE_EN_DEMEURE` · `?type=PROCEDURE_COLLECTIVE` · `?vue=ouverts` |
+| Achats et fournisseurs | `/achats/mercuriale` · `/fournisseurs/dereferencements` · `/fournisseurs/incidents` |
+| Savoir-faire et formation | `/documents/rubrique/manuel-savoir-faire` · cahier des charges · `/animation/formations?public=franchises` |
+| Outils et digital | `/outils/pos-kds` · `checklist-ouverture` · `fidelite` · `menu-boards` |
+| Développement BIG M | `/developpement/sites` · `/developpement/decisions` |
+
+### Modules ajoutés à l'étape 55
+| Page | Permission | Contenu |
+|---|---|---|
+| `/juridique` (+fiche) | `legal:read/write` (compta+dir) | Dossiers « JUR-… » : mises en demeure, procédures collectives, accords (validés par la direction), suivi daté, pièces. |
+| `/reseau/visites-mystere` · `notes-clients` | `network:read/write` (animation+dir écrivent) | Notes Qualimetrie /100, notes Google et plateformes /5. |
+| `/reseau/alertes-franchises` | `network:read` | Motifs dérivés : impayé, mystère, note clients, audit, dossier juridique, plan en retard. |
+| `/fournisseurs/*` | `supplier:read/write` | Incidents (résolution obligatoire) et déréférencements (décision direction). |
+| `/achats/mercuriale` | `foodcost:read` | Tarifs en vigueur par dépôt et évolution. |
+| `/outils/[outil]` | `software:read/write` | Déploiement boutique par boutique + logiciels rattachés (`softwareRegistry.toolKey`). |
+| `/developpement/ouvertures/plans` | `opening:read/write` | Plans versionnés, validation direction. |
+| `/developpement/sites` · `decisions` | `development:read` | Go / no go des locaux (direction). |
+
+Tables ajoutées : storeTools, openingPlans, mysteryVisits, customerRatings,
+legalCases, legalCaseEvents, supplierIncidents, delistings. Seuils env :
+`MYSTERY_SCORE_MIN` (75), `CUSTOMER_RATING_MIN` (4), `AUDIT_SCORE_MIN` (70).
 
 ### Site public — vitrine « 321 Chicken » (étape 45)
 | Page | Rôle(s) | Contenu |
@@ -285,9 +322,9 @@ P&L, ratio achats/CA, coût matière, écart matière, sens des flux CIE.
   `/compta/notes-de-frais` avec pastille de compteur → remboursement compta),
   compte rendu de visite en texte riche (sanitizer maison) et pièces jointes
   titrées (54).
+- ✅ **Arborescence du pôle DG** — étapes 55 et 56.
 - ⬜ **V2 (hors périmètre — nouveau devis)** : HACCP/hygiène, contrôles
-  officiels, litiges, assurances/sinistres, maintenance/travaux, parc
-  matériel, fournisseurs/ruptures, notes Google/Uber Eats/Deliveroo,
+  officiels, assurances/sinistres, maintenance/travaux, parc matériel,
   non-conformités, échéances réglementaires, carnet de santé par boutique
   (cdc §24).
 

@@ -21,7 +21,8 @@ export default async function SystemFolderPage({
   const { slug } = await params;
   if (!Object.hasOwn(SYSTEM_FOLDERS, slug)) notFound();
   const folderId = await ensureSystemFolder(user, slug as SystemFolderSlug);
-  if (folderId) redirect(`/documents?dossier=${folderId}`);
+  // `rubrique` sert au menu à garder l'entrée d'origine active.
+  if (folderId) redirect(`/documents?dossier=${folderId}&rubrique=${slug}`);
   return (
     <div className="space-y-2">
       <h1 className="text-2xl font-semibold">

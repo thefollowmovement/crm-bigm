@@ -17,6 +17,11 @@ import type { SessionUser } from "@/lib/auth/session";
 import { ForbiddenError } from "@/lib/authz/guards";
 import { listInvoices } from "@/services/acct-invoices.service";
 import { listContracts } from "@/services/contracts.service";
+import {
+  countPendingValidations,
+  listDgAlerts,
+  listPendingValidations,
+} from "@/services/dg.service";
 import { getToolBoard, setStoreTool } from "@/services/digital-tools.service";
 import {
   deleteFolder,
@@ -387,6 +392,90 @@ describe("plans d'ouverture", () => {
     expect(rows.map((r) => r.status).sort()).toEqual(["REFUSE", "VALIDE"]);
     expect(rows[0].attachments).toHaveLength(1);
     expect(await listOpeningPlans(dev, { pendingOnly: true })).toHaveLength(0);
+  });
+});
+
+describe("tableau de bord DG", () => {
+  const items = (sections: { key: string; items: { title: string }[] }[]) =>
+    Object.fromEntries(
+      sections.filter((s) => s.items.length > 0).map((s) => [s.key, s.items])
+    );
+
+  it("« À valider » regroupe les décisions en attente, direction seule", async () => {
+    const direction = await makeUser("DIRECTION");
+    const compta = await makeUser("COMPTABILITE");
+    const animation = await makeUser("ANIMATION");
+    await createLegalCase(compta, {
+      type: "ACCORD_TRANSACTIONNEL",
+      title: "Échéancier",
+      storeId: null,
+      counterparty: null,
+      amount: null,
+      openedOn: "2026-10-01",
+      dueDate: null,
+      description: null,
+    });
+    await createDelisting(animation, {
+      supplierName: "Sauces SA",
+      productName: null,
+      reason: "Qualité",
+      replacement: null,
+      effectiveOn: null,
+    });
+    await db.insert(premises).values([
+      { address: "1 rue A", city: "Lyon" },
+      { address: "2 rue B", city: "Lyon", status: "ECARTE" },
+    ]);
+
+    const pending = items(await listPendingValidations(direction));
+    expect(Object.keys(pending).sort()).toEqual([
+      "accords",
+      "dereferencements",
+      "sites",
+    ]);
+    expect(pending.sites).toHaveLength(1);
+    expect(await countPendingValidations(direction)).toBe(3);
+    await expect(listPendingValidations(compta)).rejects.toThrow(ForbiddenError);
+  });
+
+  it("« Alertes » : impayés cumulés, échéances proches, incidents critiques", async () => {
+    const direction = await makeUser("DIRECTION");
+    const store = await createTestStore();
+    const shop = await createTestAcctStructure({ storeId: store.id });
+    await createTestAcctInvoice(shop.id, {
+      status: "IMPAYEE",
+      amountTTC: "100.10",
+    });
+    await createTestAcctInvoice(shop.id, {
+      status: "EN_ATTENTE",
+      amountTTC: "50.20",
+      dueDate: "2026-01-01",
+    });
+    // Pas encore échue : ne compte pas.
+    await createTestAcctInvoice(shop.id, {
+      status: "EN_ATTENTE",
+      amountTTC: "999.00",
+      dueDate: "2027-12-31",
+    });
+    await createTestContract(store.id, { reference: "BAIL", endDate: "2027-02-01" });
+    await createTestContract(store.id, { reference: "LOIN", endDate: "2035-01-01" });
+    await createIncident(direction, {
+      supplierName: "DPS Market",
+      storeId: null,
+      category: "RUPTURE",
+      severity: "CRITIQUE",
+      occurredOn: "2026-11-01",
+      description: "Rupture de poulet",
+      file: null,
+    });
+
+    const alerts = items(await listDgAlerts(direction, "2026-12-01"));
+    expect(alerts.impayes).toHaveLength(1);
+    expect((alerts.impayes[0] as { detail?: string }).detail).toContain("150,30");
+    expect(alerts.contrats).toHaveLength(1);
+    expect(alerts.contrats[0].title).toContain("BAIL");
+    expect(alerts.incidents).toHaveLength(1);
+    expect(alerts.franchises).toHaveLength(1);
   });
 });
 
