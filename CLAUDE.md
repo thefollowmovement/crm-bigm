@@ -365,6 +365,9 @@ dans `src/db/schema.ts` + `npm run db:generate`, jamais de SQL à la main) →
   `PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium` (géré par `scripts/e2e.sh`).
 - Ports : dev 5432 · tests intégration 5433 · e2e 5434 (app e2e sur 3100).
 - Pas de Google Fonts ni d'appel réseau au build (doit builder hors ligne).
+- Image Docker : `node:22-alpine3.22`, version figée. Ne pas revenir à
+  `node:22-alpine` (flottante) : les Alpine récentes n'ont plus
+  `postgresql16-client`, et `pg_dump` doit rester en 16 comme le serveur.
 - Fichier « use server » : jamais d'arrow inline dans un schéma Zod au niveau
   d'un export (`z.custom()`, `.transform()`, etc.) — hisser le schéma en const
   module (« Server Actions must be async functions » au build Next sinon).
