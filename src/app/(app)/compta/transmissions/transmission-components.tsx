@@ -34,6 +34,7 @@ import {
   TRANSMISSION_TYPE_LABELS,
 } from "@/lib/labels";
 import type { ActionState } from "@/lib/actions/safe-action";
+import { checkTotalFileSize } from "@/lib/files/total-size";
 
 import {
   changeTransmissionStatusAction,
@@ -215,6 +216,7 @@ export function CreateTransmissionDialog({
               type="file"
               multiple
               accept=".pdf,.png,.jpg,.jpeg,.webp,.xlsx,.xls,.csv,.doc,.docx"
+              onChange={(e) => checkTotalFileSize(e.target)}
               data-testid="transmission-files"
             />
           </div>
@@ -402,6 +404,9 @@ export function ConvertForm({
           />
         </div>
       </div>
+      <p className="text-xs text-muted-foreground">
+        Les montants d&apos;un avoir sont enregistrés en négatif.
+      </p>
       <Button
         type="submit"
         disabled={pending}

@@ -255,10 +255,20 @@ export default async function TransmissionDetailPage({
                 <CardTitle>Traitement</CardTitle>
               </CardHeader>
               <CardContent>
-                <StatusForm
-                  transmissionId={transmission.id}
-                  currentStatus={transmission.status}
-                />
+                {transmission.invoiceId ? (
+                  <p
+                    className="text-sm text-muted-foreground"
+                    data-testid="status-locked"
+                  >
+                    Convertie en facture : le statut ne change plus. Pour
+                    l&apos;annuler, passez la pièce en « Annulée » au journal.
+                  </p>
+                ) : (
+                  <StatusForm
+                    transmissionId={transmission.id}
+                    currentStatus={transmission.status}
+                  />
+                )}
               </CardContent>
             </Card>
           ) : null}

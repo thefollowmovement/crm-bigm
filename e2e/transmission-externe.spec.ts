@@ -27,6 +27,18 @@ test("la compta génère un lien externe, l'influenceur dépose sa facture, le l
   await page.getByTestId("external-name").fill("Léa Influence");
   await page.getByTestId("external-subject").fill("Facture campagne e2e externe");
   await page.getByTestId("external-amount").fill("850,00");
+  // Cas limite : plus de 25 Mo au total, bloqué avant l'envoi.
+  await page.getByTestId("external-files").setInputFiles(
+    [1, 2, 3].map((n) => ({
+      name: `scan-${n}.pdf`,
+      mimeType: "application/pdf",
+      buffer: Buffer.alloc(9 * 1024 * 1024, 1),
+    }))
+  );
+  await expect(page.getByTestId("external-files")).toHaveJSProperty(
+    "validity.customError",
+    true
+  );
   await page.getByTestId("external-files").setInputFiles({
     name: "facture.pdf",
     mimeType: "application/pdf",

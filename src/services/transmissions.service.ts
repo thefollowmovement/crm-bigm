@@ -18,8 +18,8 @@ import {
   assertCan,
 } from "@/lib/authz/guards";
 import { can } from "@/lib/authz/permissions";
-import { saveUpload } from "@/lib/files/storage";
-import { fromCents, toCents } from "@/lib/money";
+import { saveUpload, validateUpload } from "@/lib/files/storage";
+import { creditNoteAmount, fromCents, toCents } from "@/lib/money";
 import { notify } from "@/services/notifications.service";
 import type { SessionUser } from "@/lib/auth/session";
 
@@ -143,6 +143,16 @@ export async function createTransmission(
     }
   }
 
+  // Tous les fichiers sont vérifiés AVANT d'écrire quoi que ce soit : sinon un
+  // refus laisse une transmission incomplète, et un doublon au nouvel essai.
+  for (const file of files) {
+    const check = validateUpload({
+      originalName: file.name,
+      sizeBytes: file.size,
+    });
+    if (!check.ok) throw new Error(`${file.name} : ${check.error}`);
+  }
+
   const transmission = await auditedInsert(actor, transmissions, {
     type: input.type,
     origin: "INTERNE" as const,
@@ -206,6 +216,11 @@ export async function changeTransmissionStatus(
   });
   if (!before) throw new Error("Transmission introuvable.");
   if (before.status === newStatus) return before;
+  if (before.invoiceId) {
+    throw new Error(
+      "Transmission déjà convertie en facture : son statut ne change plus. Pour l'annuler, passez la pièce en « Annulée » au journal."
+    );
+  }
 
   const updated = await auditedUpdate(actor, transmissions, id, {
     status: newStatus,
@@ -273,9 +288,15 @@ export async function convertTransmissionToInvoice(
   });
   if (clash) throw new Error(`La pièce « ${input.pieceNumber} » existe déjà.`);
 
+  const signed = (amount: string) =>
+    input.pieceType === "AVOIR" ? creditNoteAmount(amount) : amount;
+  const amountHT = signed(input.amountHT);
+  const amountTTC = signed(input.amountTTC);
   const invoice = await auditedInsert(actor, acctInvoices, {
     ...input,
-    amountVAT: fromCents(toCents(input.amountTTC) - toCents(input.amountHT)),
+    amountHT,
+    amountTTC,
+    amountVAT: fromCents(toCents(amountTTC) - toCents(amountHT)),
     source: "TRANSMISSION" as const,
     label: `${formatTransmissionNumber(transmission.number)} — ${transmission.subject}`,
   });

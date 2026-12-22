@@ -18,7 +18,12 @@ import {
 } from "@/lib/import/invoices-import";
 import { readTabularFile } from "@/lib/import/tabular";
 import { formatDateFr, todayParis } from "@/lib/dates";
-import { formatEUR, fromCents, toCents } from "@/lib/money";
+import {
+  creditNoteAmount,
+  formatEUR,
+  fromCents,
+  toCents,
+} from "@/lib/money";
 import { sendReminderEmail } from "@/services/email.service";
 import type { SessionUser } from "@/lib/auth/session";
 
@@ -275,10 +280,17 @@ export async function createInvoice(actor: SessionUser, input: InvoiceInput) {
     columns: { id: true },
   });
   if (!structure) throw new Error("Structure liée introuvable.");
+  const signed = (amount: string) =>
+    input.pieceType === "AVOIR" ? creditNoteAmount(amount) : amount;
+  const amountHT = signed(input.amountHT);
+  const amountTTC = signed(input.amountTTC);
   return auditedInsert(actor, acctInvoices, {
     ...input,
-    amountVAT:
-      input.amountVAT ?? fromCents(toCents(input.amountTTC) - toCents(input.amountHT)),
+    amountHT,
+    amountTTC,
+    amountVAT: input.amountVAT
+      ? signed(input.amountVAT)
+      : fromCents(toCents(amountTTC) - toCents(amountHT)),
     source: input.source ?? "SAISIE",
   });
 }

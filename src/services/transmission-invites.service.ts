@@ -12,7 +12,10 @@ import {
 } from "@/db/schema";
 import { auditedInsert, auditedUpdate } from "@/lib/db/audited";
 import { assertCan } from "@/lib/authz/guards";
-import { saveExternalUpload } from "@/lib/files/storage";
+import {
+  saveExternalUpload,
+  validateExternalUpload,
+} from "@/lib/files/storage";
 import { notify } from "@/services/notifications.service";
 import { formatTransmissionNumber } from "@/services/transmissions.service";
 import { users } from "@/db/schema";
@@ -137,6 +140,16 @@ export async function submitExternalTransmission(
   if (!check.valid) throw new Error("Ce lien n'est plus valide.");
   if (files.length > MAX_EXTERNAL_FILES) {
     throw new Error(`Au maximum ${MAX_EXTERNAL_FILES} pièces jointes.`);
+  }
+
+  // Fichiers vérifiés AVANT de consommer le jeton : un format refusé ne doit
+  // pas faire perdre son lien à usage unique à la personne.
+  for (const file of files) {
+    const verdict = validateExternalUpload({
+      originalName: file.name,
+      sizeBytes: file.size,
+    });
+    if (!verdict.ok) throw new Error(`${file.name} : ${verdict.error}`);
   }
 
   // Marque le jeton utilisé en une seule requête conditionnelle : si un

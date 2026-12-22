@@ -73,3 +73,8 @@ const EUR_FORMAT = new Intl.NumberFormat("fr-FR", {
 export function formatEUR(amount: string): string {
   return EUR_FORMAT.format(toCents(amount) / 100);
 }
+
+// Un avoir vient en déduction : ses montants sont négatifs, même saisis sans « - ».
+export function creditNoteAmount(amount: string): string {
+  return fromCents(-Math.abs(toCents(amount)));
+}

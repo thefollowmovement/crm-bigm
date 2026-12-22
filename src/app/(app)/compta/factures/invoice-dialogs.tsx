@@ -82,8 +82,8 @@ export function CreateInvoiceDialog({
         <DialogHeader>
           <DialogTitle>Nouvelle facture / avoir</DialogTitle>
           <DialogDescription>
-            Saisie manuelle d&apos;une pièce comptable. Un avoir porte des
-            montants négatifs.
+            Saisie manuelle d&apos;une pièce comptable. Les montants d&apos;un avoir
+            sont enregistrés en négatif.
           </DialogDescription>
         </DialogHeader>
         <form action={formAction} className="space-y-4">

@@ -241,4 +241,53 @@ describe("transmissions comptables", () => {
       })
     ).rejects.toThrow(/déjà/);
   });
+
+  it("cas limite : un fichier refusé à la création interne ne laisse rien derrière", async () => {
+    const compta = asSession(
+      await createTestUser({ role: "COMPTABILITE", pole: "COMPTABILITE" })
+    );
+    await expect(
+      createTransmission(
+        compta,
+        { type: "FACTURE", caseType: "AUTRE", subject: "Avec un zip" },
+        [pdfFile(), new File([Buffer.from("PK")], "pieces.zip")]
+      )
+    ).rejects.toThrow(/non autorisé/);
+    expect(await listTransmissions(compta)).toHaveLength(0);
+  });
+
+  it("cas limite : une transmission convertie ne change plus de statut ; avoir toujours négatif", async () => {
+    const compta = asSession(
+      await createTestUser({ role: "COMPTABILITE", pole: "COMPTABILITE" })
+    );
+    const structure = await createStructure(compta, {
+      code: "411AV",
+      name: "Fournisseur avoir",
+      type: "FOURNISSEUR",
+    });
+    const transmission = await createTransmission(compta, {
+      type: "FACTURE",
+      caseType: "FACTURE_FOURNISSEUR",
+      subject: "Avoir fournisseur",
+    });
+    await changeTransmissionStatus(compta, transmission.id, "VALIDEE");
+    // La comptable saisit l'avoir sans le signe « - ».
+    const invoice = await convertTransmissionToInvoice(compta, transmission.id, {
+      pieceNumber: "AV-TR-1",
+      pieceType: "AVOIR",
+      invoiceType: "STANDARD",
+      accountClass: "CHARGE",
+      pieceDate: "2026-07-20",
+      structureId: structure.id,
+      amountHT: "100.00",
+      amountTTC: "120.00",
+    });
+    expect(invoice.amountHT).toBe("-100.00");
+    expect(invoice.amountTTC).toBe("-120.00");
+    expect(invoice.amountVAT).toBe("-20.00");
+
+    await expect(
+      changeTransmissionStatus(compta, transmission.id, "REJETEE")
+    ).rejects.toThrow(/déjà convertie/);
+  });
 });

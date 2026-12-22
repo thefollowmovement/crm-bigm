@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionState } from "@/lib/actions/safe-action";
+import { checkTotalFileSize } from "@/lib/files/total-size";
 
 import { submitExternalAction } from "./actions";
 
@@ -120,7 +121,7 @@ export function ExternalTransmissionForm({
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="ext-files">
-          Documents * (PDF ou image, 10 Mo max, 5 fichiers max)
+          Documents * (PDF ou image, 10 Mo par fichier, 25 Mo au total, 5 fichiers max)
         </Label>
         <Input
           id="ext-files"
@@ -129,6 +130,7 @@ export function ExternalTransmissionForm({
           multiple
           required
           accept=".pdf,.png,.jpg,.jpeg,.webp"
+          onChange={(e) => checkTotalFileSize(e.target)}
           data-testid="external-files"
         />
       </div>

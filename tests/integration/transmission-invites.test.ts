@@ -190,4 +190,51 @@ describe("accès externe par lien à usage unique", () => {
       submitExternalTransmission(revoked.token, SUBMISSION, [], null)
     ).rejects.toThrow(/plus valide/);
   });
+
+  it("cas limite : un fichier refusé ne consomme pas le lien et ne crée rien", async () => {
+    const compta = asSession(
+      await createTestUser({ role: "COMPTABILITE", pole: "COMPTABILITE" })
+    );
+    const { token } = await createInvite(compta, {
+      email: "photo@iphone.fr",
+      category: "AUTRE",
+      expiresInDays: 7,
+    });
+    // Une bonne pièce puis une photo d'iPhone (.heic), format refusé.
+    await expect(
+      submitExternalTransmission(
+        token,
+        SUBMISSION,
+        [pdfFile(), new File([Buffer.from("heic")], "photo.heic")],
+        null
+      )
+    ).rejects.toThrow(/non autorisé/);
+
+    expect((await findValidInvite(token)).valid).toBe(true);
+    expect(await db.query.transmissions.findMany()).toHaveLength(0);
+
+    // La personne corrige et renvoie avec le même lien.
+    await submitExternalTransmission(token, SUBMISSION, [pdfFile()], null);
+    expect((await findValidInvite(token)).valid).toBe(false);
+  });
+
+  it("cas limite : envoi avec un lien expiré refusé, rien n'est créé", async () => {
+    const compta = asSession(
+      await createTestUser({ role: "COMPTABILITE", pole: "COMPTABILITE" })
+    );
+    const { invite, token } = await createInvite(compta, {
+      email: "tard@lien.fr",
+      category: "AUTRE",
+      expiresInDays: 1,
+    });
+    await db
+      .update(transmissionInvites)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(transmissionInvites.id, invite.id));
+
+    await expect(
+      submitExternalTransmission(token, SUBMISSION, [pdfFile()], null)
+    ).rejects.toThrow(/plus valide/);
+    expect(await db.query.transmissions.findMany()).toHaveLength(0);
+  });
 });

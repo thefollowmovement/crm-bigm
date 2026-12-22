@@ -92,6 +92,34 @@ describe("journal des factures comptables", () => {
     await expect(listInvoices(rh)).rejects.toThrow(ForbiddenError);
   });
 
+  it("cas limite : un avoir saisi sans signe « - » est enregistré en négatif", async () => {
+    const { compta, structure } = await comptaWithStructure();
+    const base = {
+      pieceType: "AVOIR" as const,
+      invoiceType: "STANDARD" as const,
+      accountClass: "PRODUIT" as const,
+      pieceDate: "2026-07-15",
+      structureId: structure.id,
+    };
+    const unsigned = await createInvoice(compta, {
+      ...base,
+      pieceNumber: "AV-1",
+      amountHT: "100.00",
+      amountTTC: "120.00",
+    });
+    const signed = await createInvoice(compta, {
+      ...base,
+      pieceNumber: "AV-2",
+      amountHT: "-100.00",
+      amountTTC: "-120.00",
+    });
+    for (const invoice of [unsigned, signed]) {
+      expect(invoice.amountHT).toBe("-100.00");
+      expect(invoice.amountTTC).toBe("-120.00");
+      expect(invoice.amountVAT).toBe("-20.00");
+    }
+  });
+
   it("import du journal : structure inconnue nommée, doublons selon le mode, statut jamais écrasé", async () => {
     const { compta } = await comptaWithStructure();
 

@@ -71,6 +71,8 @@ test("parcours complet : l'animateur transmet, la compta valide puis convertit",
   // (statut Traitée + lien vers la pièce) plutôt que le toast.
   await expect(page.getByTestId("transmission-title")).toContainText("Traitée");
   await expect(page.getByRole("link", { name: "TRE2E-1" })).toBeVisible();
+  // Convertie : plus de changement de statut possible.
+  await expect(page.getByTestId("status-locked")).toBeVisible();
 
   await page.goto("/compta/factures");
   await expect(page.getByTestId("invoices-table")).toContainText("TRE2E-1");

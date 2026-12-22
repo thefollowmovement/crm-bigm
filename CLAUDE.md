@@ -348,6 +348,12 @@ entrée de menu s'ajoute dans `nav-config.ts`, et dans
 `form-dialog.tsx`, `form-fields.tsx`, `view-tabs.tsx`,
 `lib/actions/fields.ts`.
 
+**Étape 59 — cas limites comptables** : fichiers vérifiés AVANT toute
+écriture et avant de consommer un lien externe ; avoirs saisis ou convertis
+toujours enregistrés en négatif (l'import garde le signe du fichier) ;
+transmission convertie = statut figé ; envoi > 25 Mo au total bloqué côté
+navigateur (`lib/files/total-size.ts`).
+
 **Process par étape (non négociable)** : implémenter (nouvelle table = ajout
 dans `src/db/schema.ts` + `npm run db:generate`, jamais de SQL à la main) →
 `npm run gate` (ou `gate:full` si UI) vert → commit en français « Étape N : … »
