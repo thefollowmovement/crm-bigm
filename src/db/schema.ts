@@ -1383,6 +1383,10 @@ export const ingredients = pgTable(
     // Gamme et désignation DPS, telles qu'écrites dans la mercuriale (étape 63).
     range: text("range"),
     supplierLabel: text("supplier_label"),
+    // Contenance d'un colis (étape 64) : base du prix à la pièce, au kilo ou
+    // au litre utilisé par le Food Cost. Le tarif reste celui du colis.
+    packQuantity: numeric("pack_quantity", { precision: 12, scale: 4 }),
+    packUnit: ingredientUnitEnum("pack_unit"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()

@@ -704,3 +704,19 @@ export const APP_REQUEST_PRIORITY_LABELS: Record<string, string> = {
   NORMALE: "Normale",
   HAUTE: "Haute",
 };
+
+const PACK_UNIT_WORDS: Record<string, string> = {
+  PIECE: "pièce",
+  KG: "kg",
+  L: "L",
+  COLIS: "colis",
+};
+
+export const unitWord = (unit: string) => PACK_UNIT_WORDS[unit] ?? unit;
+
+// « colis de 200 pièces », « colis de 1,5 kg ».
+export function packLabel(quantity: string, unit: string): string {
+  const count = quantity.replace(/\.?0+$/, "").replace(".", ",");
+  const word = unit === "PIECE" && Number(quantity) > 1 ? "pièces" : unitWord(unit);
+  return `colis de ${count} ${word}`;
+}

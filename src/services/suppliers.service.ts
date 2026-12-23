@@ -187,7 +187,9 @@ export type MercurialeLine = {
   ingredient: string;
   reference: string | null;
   range: string | null;
-  unit: string;
+  packQuantity: string | null;
+  packUnit: "KG" | "L" | "PIECE" | "COLIS" | null;
+  unit: "KG" | "L" | "PIECE" | "COLIS";
   depotId: string;
   depot: string;
   price: string;
@@ -209,6 +211,8 @@ export async function getMercuriale(
       ingredient: ingredients.name,
       reference: ingredients.reference,
       range: ingredients.range,
+      packQuantity: ingredients.packQuantity,
+      packUnit: ingredients.packUnit,
       unit: ingredients.unit,
       depotId: depots.id,
       depot: depots.name,

@@ -13,7 +13,10 @@ import {
 import { safeFormAction } from "@/lib/actions/safe-action";
 import { parseMercuriale } from "@/lib/import/mercuriale";
 import { readTabularFile } from "@/lib/import/tabular";
-import { setIngredientPrice } from "@/services/foodcost.service";
+import {
+  setIngredientPrice,
+  setPackaging,
+} from "@/services/foodcost.service";
 import { importMercuriale } from "@/services/mercuriale-import.service";
 import { createDepot } from "@/services/purchases.service";
 import * as supply from "@/services/supply.service";
@@ -43,6 +46,11 @@ const followUpType = z.enum([
 const unitPrice = z
   .string({ message: "Prix requis" })
   .regex(/^\d+(?:[.,]\d{1,4})?$/, "Prix invalide (ex. 12,50)")
+  .transform((v) => v.replace(",", "."));
+
+const packQuantity = z
+  .string()
+  .regex(/^\d{1,7}(?:[.,]\d{1,4})?$/, "Quantité invalide (ex. 200 ou 1,5)")
   .transform((v) => v.replace(",", "."));
 
 function done(message: string) {
@@ -443,7 +451,11 @@ export const importMercurialeAction = safeFormAction(
     prepare: formValues,
   },
   async ({ file, depotId, effectiveDate }, actor) => {
-    const sheet = readTabularFile(Buffer.from(await file.arrayBuffer()), file.name);
+    const sheet = readTabularFile(
+      Buffer.from(await file.arrayBuffer()),
+      file.name,
+      4
+    );
     if ("error" in sheet) throw new Error(sheet.error);
     const parsed = parseMercuriale(sheet.rows);
     if (parsed.articles.length === 0) {
@@ -461,10 +473,37 @@ export const importMercurialeAction = safeFormAction(
       [
         `${parsed.articles.length} articles lus : ${report.created} créé(s), ${report.updated} mis à jour, ${report.prices} prix enregistré(s) sur ${report.depots} dépôt(s).`,
         report.withoutPrice > 0 ? `${report.withoutPrice} sans prix.` : "",
+        report.withoutPack > 0
+          ? `${report.withoutPack} sans quantité par colis.`
+          : "",
         warnings.slice(0, 3).join(" "),
       ]
         .filter(Boolean)
         .join(" ")
     );
+  }
+);
+
+export const setPackAction = safeFormAction(
+  {
+    permission: "foodcost:write",
+    schema: z.object({
+      articleId: id,
+      packQuantity: packQuantity.nullable(),
+      packUnit: z.enum(["PIECE", "KG", "L"]),
+    }),
+    prepare: formValues,
+  },
+  async (input, actor) => {
+    await setPackaging(
+      actor,
+      input.articleId,
+      input.packQuantity
+        ? { quantity: input.packQuantity, unit: input.packUnit }
+        : null
+    );
+    revalidatePath("/achats/mercuriale");
+    revalidatePath("/foodcost");
+    return done("Quantité par colis enregistrée.");
   }
 );

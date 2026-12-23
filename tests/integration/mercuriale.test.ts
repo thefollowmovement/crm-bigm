@@ -6,6 +6,12 @@ import { depots, ingredients } from "@/db/schema";
 import type { SessionUser } from "@/lib/auth/session";
 import { ForbiddenError } from "@/lib/authz/guards";
 import { parseMercuriale } from "@/lib/import/mercuriale";
+import {
+  createMenu,
+  getApplicablePrices,
+  setMenuItem,
+  setPackaging,
+} from "@/services/foodcost.service";
 import { importMercuriale } from "@/services/mercuriale-import.service";
 import { resetDb } from "./setup/reset-db";
 import { createTestUser } from "../helpers/factories";
@@ -70,6 +76,26 @@ describe("import de la mercuriale", () => {
     const report = await run(rows, "2026-01-01");
     expect(report).toMatchObject({ created: 2, prices: 2, depots: 2 });
     expect(report.warnings[0]).toContain("autre unité");
+  });
+
+  it("calcule le prix à la pièce et convertit les quantités en colis", async () => {
+    await run([["Pains", "ART2", "Buns", "6.69"]], "2026-01-01");
+    const [buns] = await db.query.ingredients.findMany();
+    const menu = await createMenu(appro, { name: "Menu", salePriceHT: null });
+    await setMenuItem(appro, menu.id, { ingredientId: buns.id, rawQuantity: "0.025" });
+
+    await setPackaging(appro, buns.id, { quantity: "40", unit: "PIECE" });
+    const [item] = await db.query.menuItems.findMany();
+    expect(item.quantity).toBe("1.0000");
+    const [depot] = await db.query.depots.findMany();
+    const prices = await getApplicablePrices(appro, "2026-01-02");
+    expect(prices.get(depot.id)?.get(buns.id)).toBe("0.1673");
+
+    await expect(setPackaging(appro, buns.id, null)).rejects.toThrow("recettes");
+
+    // Un réimport ne remplace pas la saisie par ce qu'il lit dans le nom.
+    await run([["Pains", "ART2", "Buns PAR 30 PCS", "6.69"]], "2026-02-01");
+    expect((await db.query.ingredients.findMany())[0].packQuantity).toBe("40.0000");
   });
 
   it("est refusé sans les droits", async () => {

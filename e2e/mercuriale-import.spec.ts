@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { ACCOUNTS, login } from "./fixtures/auth";
 
 // Import de la mercuriale DPS (étape 63).
-test("le fichier DPS ajoute les articles et leurs prix", async ({ page }) => {
+test("le fichier DPS ajoute les articles, leurs prix et leur contenance", async ({ page }) => {
   await login(page, ACCOUNTS.appro);
   await page.goto("/achats/mercuriale");
   await page.getByTestId("import-mercuriale-button").click();
@@ -13,7 +13,7 @@ test("le fichier DPS ajoute les articles et leurs prix", async ({ page }) => {
     mimeType: "text/csv",
     buffer: Buffer.from(
       "Gamme;Code;Produit;Désignation DPS;Prix d'achat HT retenu (€)\n" +
-        "Sauces & condiments;ART-E2E;SAUCE IMPORT E2E;SAUCE DPS;3,79\n"
+        "Sauces & condiments;ART-E2E;SAUCE IMPORT E2E BIBERON 900ML;SAUCE DPS;3,79\n"
     ),
   });
   await dialog.getByRole("button", { name: "Importer", exact: true }).click();
@@ -25,4 +25,13 @@ test("le fichier DPS ajoute les articles et leurs prix", async ({ page }) => {
     .first();
   await expect(row).toContainText("3,79 € / colis");
   await expect(row).toContainText("ART-E2E");
+  // Contenance lue dans le nom, puis prix au litre.
+  await expect(row).toContainText("colis de 0,9 L");
+  await expect(row).toContainText("4,2111 € / L");
+
+  await row.getByRole("button", { name: "Contenu" }).click();
+  await dialog.getByLabel("Quantité par colis").fill("1");
+  await dialog.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(row).toContainText("3,79 € / L");
 });

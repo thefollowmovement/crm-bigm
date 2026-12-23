@@ -3,10 +3,13 @@ import type { Metadata } from "next";
 import { requireUser } from "@/lib/auth/current-user";
 import { can } from "@/lib/authz/permissions";
 import { formatDateFr } from "@/lib/dates";
+import { costUnit, unitPrice } from "@/lib/foodcost";
+import { packLabel, unitWord } from "@/lib/labels";
 import { getMercuriale } from "@/services/suppliers.service";
 import { listSupplyDepots } from "@/services/supply.service";
 import { AccessDenied } from "@/components/access-denied";
 import { MercurialeImport } from "@/components/mercuriale-import";
+import { PackDialog } from "@/components/pack-dialog";
 import { PageHeader, ViewTabs } from "@/components/view-tabs";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -62,6 +65,8 @@ export default async function MercurialePage() {
               <TableHead>Ingrédient</TableHead>
               <TableHead>Dépôt</TableHead>
               <TableHead className="text-right">Tarif</TableHead>
+              <TableHead>Contenu</TableHead>
+              <TableHead className="text-right">Prix unitaire</TableHead>
               <TableHead className="text-right">Précédent</TableHead>
               <TableHead>Évolution</TableHead>
               <TableHead>Depuis le</TableHead>
@@ -71,7 +76,7 @@ export default async function MercurialePage() {
             {lines.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={6}
+                  colSpan={8}
                   className="py-10 text-center text-muted-foreground"
                 >
                   Aucun tarif en vigueur.
@@ -89,6 +94,30 @@ export default async function MercurialePage() {
                   <TableCell className="text-muted-foreground">{line.depot}</TableCell>
                   <TableCell className="text-right tabular-nums">
                     {price(line.price)} € / {UNIT_LABELS[line.unit]}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <span className="text-muted-foreground">
+                        {line.packQuantity && line.packUnit
+                          ? packLabel(line.packQuantity, line.packUnit)
+                          : "—"}
+                      </span>
+                      {canImport && line.unit === "COLIS" ? (
+                        <PackDialog
+                          article={{
+                            id: line.ingredientId,
+                            name: line.ingredient,
+                            packQuantity: line.packQuantity,
+                            packUnit: line.packUnit,
+                          }}
+                        />
+                      ) : null}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {costUnit(line) === "COLIS"
+                      ? "—"
+                      : `${price(unitPrice(line.price, line))} € / ${unitWord(costUnit(line))}`}
                   </TableCell>
                   <TableCell className="text-right tabular-nums text-muted-foreground">
                     {line.previousPrice ? `${price(line.previousPrice)} €` : "—"}

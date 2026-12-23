@@ -61,7 +61,9 @@ export type TabularFile = { format: TabularFormat; rows: string[][] };
 // éventuellement « 1 234,56 » — les parseurs français en aval les acceptent.
 export function readTabularFile(
   buffer: Buffer,
-  fileName: string
+  fileName: string,
+  // Décimales conservées pour les nombres (2 = montants ; 4 = quantités).
+  decimals: 2 | 4 = 2
 ): TabularFile | { error: string } {
   const format = detectTabularFormat(buffer, fileName);
   if (!format) {
@@ -97,7 +99,7 @@ export function readTabularFile(
       const cell = sheet[XLSX.utils.encode_cell({ r, c })] as
         | XLSX.CellObject
         | undefined;
-      const value = cellToString(cell);
+      const value = cellToString(cell, decimals);
       if (value !== "") hasContent = true;
       row.push(value);
     }
@@ -106,7 +108,10 @@ export function readTabularFile(
   return { format, rows };
 }
 
-function cellToString(cell: XLSX.CellObject | undefined): string {
+function cellToString(
+  cell: XLSX.CellObject | undefined,
+  decimals: 2 | 4
+): string {
   if (!cell || cell.v === undefined || cell.v === null) return "";
   switch (cell.t) {
     case "n": {
@@ -116,7 +121,11 @@ function cellToString(cell: XLSX.CellObject | undefined): string {
         return serialToIsoDate(value);
       }
       // Montant : deux décimales ; entier (code, SIRET…) : tel quel.
-      return Number.isInteger(value) ? String(value) : value.toFixed(2);
+      if (Number.isInteger(value)) return String(value);
+      // 4 décimales : « 1.0820 » → « 1.082 », « 12.8900 » → « 12.89 ».
+      return decimals === 2
+        ? value.toFixed(2)
+        : value.toFixed(4).replace(/0{1,2}$/, "");
     }
     case "d": {
       const d = cell.v as Date;

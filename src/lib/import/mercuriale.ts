@@ -1,5 +1,8 @@
 // Lecture de la mercuriale DPS (Excel ou CSV) — fichier PUR.
-// Colonnes : Gamme, Code, Produit, Désignation DPS, Prix d'achat HT retenu (€).
+// Colonnes : Gamme, Code, Produit, Désignation DPS, Prix d'achat HT retenu (€),
+// et en option « Quantité par colis » et « Unité ».
+
+import { detectPack, type Pack } from "@/lib/import/pack";
 
 export type MercurialeArticle = {
   line: number;
@@ -10,7 +13,31 @@ export type MercurialeArticle = {
   price: string | null;
   unit: "PIECE" | "COLIS";
   category: "ALIMENTAIRE" | "SAUCE" | "EMBALLAGE" | "AUTRE";
+  pack: Pack | null;
+  // Écrite dans les colonnes du fichier : elle remplace celle du CRM.
+  packFromFile: boolean;
 };
+
+const PACK_UNITS: Record<string, [Pack["unit"], number]> = {
+  piece: ["PIECE", 1],
+  pieces: ["PIECE", 1],
+  pcs: ["PIECE", 1],
+  kg: ["KG", 1],
+  g: ["KG", 1000],
+  l: ["L", 1],
+  litre: ["L", 1],
+  litres: ["L", 1],
+  cl: ["L", 100],
+  ml: ["L", 1000],
+};
+
+function filePack(quantity: string, unit: string): Pack | null {
+  const value = Number(quantity.replace(/\s/g, "").replace(",", "."));
+  const known = PACK_UNITS[plain(unit)];
+  if (!known || !(value > 0)) return null;
+  const text = (value / known[1]).toFixed(4).replace(/\.?0+$/, "");
+  return { quantity: text, unit: known[0] };
+}
 
 const plain = (value: string) =>
   value
@@ -51,6 +78,8 @@ export function parseMercuriale(rows: string[][]): {
     name: column((c) => c === "produit"),
     label: column((c) => c.startsWith("designation")),
     price: column((c) => c.startsWith("prix")),
+    packQuantity: column((c) => c.startsWith("quantite")),
+    packUnit: column((c) => c.startsWith("unite")),
   };
 
   const articles: MercurialeArticle[] = [];
@@ -74,14 +103,32 @@ export function parseMercuriale(rows: string[][]): {
       errors.push(`Ligne ${line} : prix illisible pour « ${name} ».`);
     }
     const range = cell(at.range) || null;
+    const supplierLabel = cell(at.label) || null;
+    const unit = /\bla pi[eè]ce\b/i.test(name) ? "PIECE" : "COLIS";
+
+    const written = filePack(cell(at.packQuantity), cell(at.packUnit));
+    if (!written && cell(at.packQuantity)) {
+      errors.push(
+        `Ligne ${line} : quantité ou unité du colis illisible pour « ${name} ».`
+      );
+    }
+    const detected = written ? null : detectPack(name, supplierLabel);
+    const pack =
+      unit !== "COLIS"
+        ? null
+        : (written ??
+          (detected ? { quantity: detected.quantity, unit: detected.unit } : null));
+
     articles.push({
       line,
       name,
       reference: cell(at.reference) || null,
       range,
-      supplierLabel: cell(at.label) || null,
+      supplierLabel,
       price,
-      unit: /\bla pi[eè]ce\b/i.test(name) ? "PIECE" : "COLIS",
+      unit,
+      pack,
+      packFromFile: Boolean(written),
       category: categoryOf(range ?? ""),
     });
   });

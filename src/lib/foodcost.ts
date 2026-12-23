@@ -41,6 +41,41 @@ export function convertToBaseUnit(
   return formatTenThousandths(tenths); // 1 dixième de g = 1 dix-millième de kg
 }
 
+export type IngredientUnit = "KG" | "L" | "PIECE" | "COLIS";
+
+export type PackedIngredient = {
+  unit: IngredientUnit;
+  packQuantity: string | null;
+  packUnit: IngredientUnit | null;
+};
+
+// Unité dans laquelle on écrit une recette : le contenu du colis s'il est
+// connu (pièces, kg, litres), sinon l'unité d'achat.
+export function costUnit(ingredient: PackedIngredient): IngredientUnit {
+  return ingredient.unit === "COLIS" &&
+    ingredient.packQuantity &&
+    ingredient.packUnit
+    ? ingredient.packUnit
+    : ingredient.unit;
+}
+
+// Tarif d'achat (« 12.89 » le colis de 200) → tarif par unité de recette
+// (« 0.0645 » la pièce), arrondi au dix-millième.
+export function unitPrice(price: string, ingredient: PackedIngredient): string {
+  if (costUnit(ingredient) === ingredient.unit) return price;
+  const pack = toTenThousandths(ingredient.packQuantity!);
+  const scaled =
+    (toTenThousandths(price) * BigInt(10_000) + pack / BigInt(2)) / pack;
+  return formatTenThousandths(scaled);
+}
+
+// Quantité saisie en fraction de colis → quantité en contenu (0,025 colis de
+// 40 → 1 pièce).
+export function toContentQuantity(quantity: string, packQuantity: string): string {
+  const raw = toTenThousandths(quantity) * toTenThousandths(packQuantity);
+  return formatTenThousandths((raw + BigInt(5_000)) / BigInt(10_000));
+}
+
 // 1500n → "0.1500" (toujours 4 décimales, format numeric Postgres).
 export function formatTenThousandths(value: bigint): string {
   const sign = value < BigInt(0) ? "-" : "";

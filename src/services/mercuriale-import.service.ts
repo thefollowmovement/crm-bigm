@@ -10,12 +10,15 @@ import { db } from "@/lib/db/client";
 import { auditedInsert, auditedUpdate } from "@/lib/db/audited";
 import { toTenThousandths } from "@/lib/foodcost";
 import type { MercurialeArticle } from "@/lib/import/mercuriale";
+import { setPackaging } from "@/services/foodcost.service";
 
 export type MercurialeReport = {
   created: number;
   updated: number;
   prices: number;
   withoutPrice: number;
+  // Articles au colis dont la contenance reste à saisir.
+  withoutPack: number;
   depots: number;
   warnings: string[];
 };
@@ -74,6 +77,7 @@ export async function importMercuriale(
     updated: 0,
     prices: 0,
     withoutPrice: 0,
+    withoutPack: 0,
     depots: targets.length,
     warnings: [],
   };
@@ -98,18 +102,41 @@ export async function importMercuriale(
         name: row.name,
         unit: row.unit,
         category: row.category,
+        packQuantity: row.pack?.quantity ?? null,
+        packUnit: row.pack?.unit ?? null,
       });
       report.created++;
-    } else if (
-      article.reference !== details.reference ||
-      article.range !== details.range ||
-      article.supplierLabel !== details.supplierLabel
-    ) {
+    } else {
+      const renamed =
+        article.reference !== details.reference ||
+        article.range !== details.range ||
+        article.supplierLabel !== details.supplierLabel;
       // La famille, l'unité et l'état (arrêté / remplacé) restent ceux du CRM.
-      await auditedUpdate({ id: actor.id }, ingredients, article.id, details);
-      report.updated++;
+      if (renamed) {
+        await auditedUpdate({ id: actor.id }, ingredients, article.id, details);
+      }
+      // Une contenance déduite du nom ne remplace jamais une saisie du CRM.
+      const current = article.packQuantity;
+      const repack =
+        row.pack &&
+        article.unit === "COLIS" &&
+        (!current ||
+          (row.packFromFile &&
+            (toTenThousandths(current) !== toTenThousandths(row.pack.quantity) ||
+              article.packUnit !== row.pack.unit)));
+      if (repack) {
+        try {
+          await setPackaging(actor, article.id, row.pack);
+        } catch (error) {
+          report.warnings.push((error as Error).message);
+        }
+      }
+      if (renamed || repack) report.updated++;
     }
     used.add(article.id);
+    if (article.unit === "COLIS" && !row.pack && !article.packQuantity) {
+      report.withoutPack++;
+    }
 
     if (!row.price) {
       report.withoutPrice++;

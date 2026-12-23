@@ -260,6 +260,13 @@
       "when": 1798023177739,
       "tag": "0036_yellow_robin_chapel",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798025742604,
+      "tag": "0037_charming_sersi",
+      "breakpoints": true
     }
   ]
 }

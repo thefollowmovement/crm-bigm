@@ -6,6 +6,7 @@ import { AccessDenied } from "@/components/access-denied";
 import { ActionButton, FormDialog } from "@/components/form-dialog";
 import { Field, SelectField } from "@/components/form-fields";
 import { MercurialeImport } from "@/components/mercuriale-import";
+import { PackDialog } from "@/components/pack-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
@@ -13,7 +14,7 @@ import { PageHeader } from "@/components/view-tabs";
 import { requireUser } from "@/lib/auth/current-user";
 import { can } from "@/lib/authz/permissions";
 import { todayParis } from "@/lib/dates";
-import { SUPPLY_CATEGORY_LABELS } from "@/lib/labels";
+import { packLabel, SUPPLY_CATEGORY_LABELS } from "@/lib/labels";
 import { listArticles, listSupplyDepots } from "@/services/supply.service";
 
 import {
@@ -41,6 +42,7 @@ export default async function ArticlesPage() {
   const canPrice = can(user, "foodcost:write");
   const names = new Map(articles.map((a) => [a.id, a.name]));
   const active = articles.filter((a) => a.isActive);
+  const unpacked = active.filter((a) => a.unit === "COLIS" && !a.packQuantity);
 
   return (
     <div className="space-y-6">
@@ -76,6 +78,16 @@ export default async function ArticlesPage() {
         ) : null}
       </PageHeader>
 
+      {unpacked.length > 0 ? (
+        <p
+          className="rounded-xl border bg-card p-4 text-sm"
+          data-testid="unpacked-notice"
+        >
+          {unpacked.length} article(s) sans quantité par colis : leur prix à
+          l&apos;unité ne peut pas être calculé pour le Food Cost.
+        </p>
+      ) : null}
+
       <DataTable
         testId="articles-table"
         head={["Article", "Référence", "Famille", "Unité", "État", ""]}
@@ -94,7 +106,11 @@ export default async function ArticlesPage() {
             </TableCell>
             <TableCell>{article.reference ?? "—"}</TableCell>
             <TableCell>{SUPPLY_CATEGORY_LABELS[article.category]}</TableCell>
-            <TableCell>{UNITS[article.unit]}</TableCell>
+            <TableCell>
+              {article.packQuantity && article.packUnit
+                ? packLabel(article.packQuantity, article.packUnit).replace(/^c/, "C")
+                : UNITS[article.unit]}
+            </TableCell>
             <TableCell>
               {article.isActive ? (
                 <Badge variant="success">Actif</Badge>
@@ -136,6 +152,9 @@ export default async function ArticlesPage() {
                       defaultValue={todayParis()}
                     />
                   </FormDialog>
+                ) : null}
+                {canPrice && article.unit === "COLIS" ? (
+                  <PackDialog article={article} />
                 ) : null}
                 {canWrite ? (
                   <>

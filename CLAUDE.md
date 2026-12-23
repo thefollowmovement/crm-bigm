@@ -393,6 +393,14 @@ Désignation DPS, Prix d'achat HT ») depuis `/achats/mercuriale` ou
 unité `COLIS` ; réimport idempotent ; reconnaissance par nom puis par code
 unique ; un article existant dans une autre unité ne reçoit pas de prix.
 
+**Étape 64 — contenance des colis** : `ingredients.packQuantity/packUnit`
+(PIECE/KG/L). Le tarif reste celui du colis ; le Food Cost écrit les recettes
+dans le contenu (`costUnit`) au prix `unitPrice` (4 décimales). Lue dans le
+nom ou la désignation DPS (`lib/import/pack.ts`) ou dans les colonnes
+« Quantité par colis » / « Unité » du fichier (qui priment) ; bouton
+« Contenu » (`setPackaging`, convertit les quantités saisies en fraction de
+colis). Commandes et inventaires restent en colis.
+
 **Process par étape (non négociable)** : implémenter (nouvelle table = ajout
 dans `src/db/schema.ts` + `npm run db:generate`, jamais de SQL à la main) →
 `npm run gate` (ou `gate:full` si UI) vert → commit en français « Étape N : … »

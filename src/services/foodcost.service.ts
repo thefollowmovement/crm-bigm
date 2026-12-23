@@ -20,6 +20,10 @@ import { todayParis } from "@/lib/dates";
 import {
   computeRecipeCost,
   convertToBaseUnit,
+  costUnit,
+  toContentQuantity,
+  toTenThousandths,
+  unitPrice,
   foodCostPct,
   scaleAmount,
 } from "@/lib/foodcost";
@@ -65,6 +69,60 @@ export async function updateIngredient(
     throw new Error("Le nom de l'ingrédient est obligatoire.");
   }
   return auditedUpdate({ id: actor.id }, ingredients, id, patch);
+}
+
+// Contenance d'un colis. Les quantités déjà écrites en fraction de colis
+// dans les recettes et les menus sont converties.
+export async function setPackaging(
+  actor: SessionUser,
+  ingredientId: string,
+  pack: { quantity: string; unit: "PIECE" | "KG" | "L" } | null
+) {
+  assertCan(actor, "foodcost:write");
+  const ingredient = await db.query.ingredients.findFirst({
+    where: eq(ingredients.id, ingredientId),
+  });
+  if (!ingredient) throw new Error("Ingrédient introuvable.");
+  if (ingredient.unit !== "COLIS") {
+    throw new Error("La contenance ne concerne que les articles au colis.");
+  }
+  if (pack && toTenThousandths(pack.quantity) <= BigInt(0)) {
+    throw new Error("La quantité par colis doit être positive.");
+  }
+
+  const before = costUnit(ingredient);
+  const after = pack?.unit ?? "COLIS";
+  const [inRecipes, inMenus] = await Promise.all([
+    db.query.recipeItems.findMany({
+      where: eq(recipeItems.ingredientId, ingredientId),
+    }),
+    db.query.menuItems.findMany({
+      where: eq(menuItems.ingredientId, ingredientId),
+    }),
+  ]);
+  const used = inRecipes.length + inMenus.length > 0;
+  if (used && before !== after && before !== "COLIS") {
+    throw new Error(
+      `« ${ingredient.name} » est utilisé dans des recettes : retirez-le avant de changer son unité.`
+    );
+  }
+
+  await auditedUpdate({ id: actor.id }, ingredients, ingredientId, {
+    packQuantity: pack?.quantity ?? null,
+    packUnit: pack?.unit ?? null,
+  });
+  if (pack && before === "COLIS") {
+    for (const item of inRecipes) {
+      await auditedUpdate({ id: actor.id }, recipeItems, item.id, {
+        quantity: toContentQuantity(item.quantity, pack.quantity),
+      });
+    }
+    for (const item of inMenus) {
+      await auditedUpdate({ id: actor.id }, menuItems, item.id, {
+        quantity: toContentQuantity(item.quantity, pack.quantity),
+      });
+    }
+  }
 }
 
 // Nouveau tarif à une date d'effet — l'historique est conservé, le tarif
@@ -113,8 +171,12 @@ export async function getApplicablePrices(
       depotId: ingredientPrices.depotId,
       ingredientId: ingredientPrices.ingredientId,
       pricePerUnit: ingredientPrices.pricePerUnit,
+      unit: ingredients.unit,
+      packQuantity: ingredients.packQuantity,
+      packUnit: ingredients.packUnit,
     })
     .from(ingredientPrices)
+    .innerJoin(ingredients, eq(ingredientPrices.ingredientId, ingredients.id))
     .where(lte(ingredientPrices.effectiveDate, date))
     .orderBy(
       ingredientPrices.depotId,
@@ -129,7 +191,7 @@ export async function getApplicablePrices(
       depotMap = new Map();
       byDepot.set(row.depotId, depotMap);
     }
-    depotMap.set(row.ingredientId, row.pricePerUnit);
+    depotMap.set(row.ingredientId, unitPrice(row.pricePerUnit, row));
   }
   return byDepot;
 }
@@ -204,7 +266,7 @@ export async function setRecipeItemFromRaw(
     where: eq(ingredients.id, input.ingredientId),
   });
   if (!ingredient) throw new Error("Ingrédient introuvable.");
-  const quantity = convertToBaseUnit(input.rawQuantity, ingredient.unit);
+  const quantity = convertToBaseUnit(input.rawQuantity, costUnit(ingredient));
   return setRecipeItem(actor, recipeId, {
     ingredientId: input.ingredientId,
     quantity,
@@ -316,7 +378,15 @@ export async function listMenus(actor: SessionUser) {
       items: {
         with: {
           product: { columns: { id: true, code: true, name: true } },
-          ingredient: { columns: { id: true, name: true, unit: true } },
+          ingredient: {
+            columns: {
+              id: true,
+              name: true,
+              unit: true,
+              packQuantity: true,
+              packUnit: true,
+            },
+          },
         },
       },
     },
@@ -381,7 +451,7 @@ export async function setMenuItem(
     if (!ingredient || !ingredient.isActive) {
       throw new Error("Ingrédient introuvable.");
     }
-    quantity = convertToBaseUnit(input.rawQuantity, ingredient.unit);
+    quantity = convertToBaseUnit(input.rawQuantity, costUnit(ingredient));
   }
 
   const existing = await db.query.menuItems.findFirst({
@@ -522,7 +592,7 @@ export async function getMenuBoard(
             : item.ingredient!.name,
           kind: item.product ? ("PRODUIT" as const) : ("INGREDIENT" as const),
           quantity: item.quantity,
-          unit: item.ingredient?.unit ?? null,
+          unit: item.ingredient ? costUnit(item.ingredient) : null,
         })),
         costs,
       };
@@ -548,8 +618,12 @@ export async function getProductCost(
     .selectDistinctOn([ingredientPrices.ingredientId], {
       ingredientId: ingredientPrices.ingredientId,
       pricePerUnit: ingredientPrices.pricePerUnit,
+      unit: ingredients.unit,
+      packQuantity: ingredients.packQuantity,
+      packUnit: ingredients.packUnit,
     })
     .from(ingredientPrices)
+    .innerJoin(ingredients, eq(ingredientPrices.ingredientId, ingredients.id))
     .where(
       and(
         eq(ingredientPrices.depotId, depotId),
@@ -561,7 +635,9 @@ export async function getProductCost(
       )
     )
     .orderBy(ingredientPrices.ingredientId, desc(ingredientPrices.effectiveDate));
-  const prices = new Map(priceRows.map((r) => [r.ingredientId, r.pricePerUnit]));
+  const prices = new Map(
+    priceRows.map((r) => [r.ingredientId, unitPrice(r.pricePerUnit, r)])
+  );
 
   const items: { quantity: string; pricePerUnit: string }[] = [];
   for (const item of recipe.items) {

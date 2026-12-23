@@ -193,7 +193,7 @@ export function PriceDialog({
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="price-value">Tarif unitaire (€)</Label>
+              <Label htmlFor="price-value">Tarif unitaire (€) ou du colis</Label>
               <Input
                 id="price-value"
                 name="pricePerUnit"

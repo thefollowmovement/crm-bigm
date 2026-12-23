@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 
 import { requireUser } from "@/lib/auth/current-user";
 import { can } from "@/lib/authz/permissions";
+import { costUnit } from "@/lib/foodcost";
+import { packLabel } from "@/lib/labels";
 import { formatEUR } from "@/lib/money";
 import { todayParis } from "@/lib/dates";
 import { formatMonthFr } from "@/lib/analytics";
@@ -101,7 +103,11 @@ export default async function FoodCostPage() {
             <PriceDialog
               ingredients={activeIngredients.map((i) => ({
                 id: i.id,
-                label: `${i.name} (${UNIT_LABELS[i.unit]})`,
+                label: `${i.name} (${
+                  i.packQuantity && i.packUnit
+                    ? packLabel(i.packQuantity, i.packUnit)
+                    : UNIT_LABELS[i.unit]
+                })`,
               }))}
               depots={depots.map((d) => ({ id: d.id, label: `${d.code} — ${d.name}` }))}
               canCreateDepot={can(user, "purchase:write")}
@@ -235,7 +241,7 @@ export default async function FoodCostPage() {
                       ingredients={activeIngredients.map((i) => ({
                         id: i.id,
                         label: i.name,
-                        unit: i.unit,
+                        unit: costUnit(i),
                       }))}
                     />
                   ) : null}
@@ -344,7 +350,12 @@ export default async function FoodCostPage() {
                     <TableRow key={ingredient.id}>
                       <TableCell className="font-medium">{ingredient.name}</TableCell>
                       <TableCell className="text-muted-foreground">
-                        {UNIT_LABELS[ingredient.unit]}
+                        {UNIT_LABELS[costUnit(ingredient)]}
+                        {ingredient.packQuantity && ingredient.packUnit ? (
+                          <span className="block text-xs">
+                            {packLabel(ingredient.packQuantity, ingredient.packUnit)}
+                          </span>
+                        ) : null}
                       </TableCell>
                       {depots.map((d) => {
                         const price = prices.get(d.id)?.get(ingredient.id);
@@ -421,7 +432,7 @@ export default async function FoodCostPage() {
                               {item.ingredient.name}
                             </TableCell>
                             <TableCell className="text-right">
-                              {formatQuantity(item.quantity, item.ingredient.unit)}
+                              {formatQuantity(item.quantity, costUnit(item.ingredient))}
                             </TableCell>
                             {canWrite ? (
                               <TableCell className="text-right">
@@ -439,7 +450,7 @@ export default async function FoodCostPage() {
                       ingredients={activeIngredients.map((i) => ({
                         id: i.id,
                         label: i.name,
-                        unit: i.unit,
+                        unit: costUnit(i),
                       }))}
                     />
                   ) : null}
