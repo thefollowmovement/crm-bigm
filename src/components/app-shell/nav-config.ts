@@ -1,6 +1,12 @@
 import {
   ArrowLeftRight,
+  BadgePercent,
   Bell,
+  CalendarRange,
+  ChartLine,
+  ListTree,
+  SquareUser,
+  UserSearch,
   Calculator,
   Receipt,
   Send,
@@ -114,6 +120,36 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
+    // Référentiel d'activités du pôle développement (étape 61).
+    title: "Gestion des succursales",
+    items: [
+      {
+        href: "/succursales/performances",
+        label: "Performances",
+        icon: ChartLine,
+        permission: "branch:operate",
+      },
+      {
+        href: "/succursales/recrutement",
+        label: "Recrutement",
+        icon: UserSearch,
+        permission: "branch:team",
+      },
+      {
+        href: "/succursales/planning",
+        label: "Plannings & salaires",
+        icon: CalendarRange,
+        permission: "branch:team",
+      },
+      {
+        href: "/succursales/personnel",
+        label: "Personnel",
+        icon: SquareUser,
+        permission: "branch:team",
+      },
+    ],
+  },
+  {
     // Réseau en exploitation (étape 55).
     title: "Qualité réseau",
     items: [
@@ -180,6 +216,12 @@ export const NAV_SECTIONS: NavSection[] = [
         label: "Tâches communication",
         icon: Megaphone,
         permission: "commtask:read",
+      },
+      {
+        href: "/operations",
+        label: "Promos & lancements",
+        icon: BadgePercent,
+        permission: "operation:read",
       },
       {
         href: "/partenaires",
@@ -251,6 +293,12 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     title: "Développement",
     items: [
+      {
+        href: "/developpement/referentiel",
+        label: "Référentiel du pôle",
+        icon: ListTree,
+        permission: "development:read",
+      },
       {
         href: "/developpement/ouvertures",
         label: "Ouvertures",

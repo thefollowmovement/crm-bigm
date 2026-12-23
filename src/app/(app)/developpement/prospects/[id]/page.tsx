@@ -27,6 +27,7 @@ import {
   ProspectFilesForm,
   ProspectStatusForm,
 } from "../prospect-components";
+import { CandidateCards } from "./candidate-cards";
 
 export const metadata: Metadata = { title: "Fiche prospect" };
 
@@ -66,6 +67,8 @@ export default async function ProspectDetailPage({
         ) : null}
         {due ? <Badge variant="destructive">À relancer</Badge> : null}
       </div>
+
+      {canWrite ? <CandidateCards prospect={prospect} /> : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-6">

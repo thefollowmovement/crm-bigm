@@ -1,6 +1,13 @@
 "use client";
 
-import { useActionState, useEffect, useState, type ReactNode } from "react";
+import {
+  useActionState,
+  useEffect,
+  startTransition,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -136,6 +143,54 @@ export function ActionButton({
         aria-label={ariaLabel}
       >
         {children}
+      </Button>
+    </form>
+  );
+}
+
+// Formulaire en ligne (étape 60) : même contrat que FormDialog, sans dialogue.
+export function ActionForm({
+  action,
+  hidden,
+  submitLabel = "Enregistrer",
+  testId,
+  className = "space-y-4",
+  resetOnSuccess = false,
+  children,
+}: {
+  action: FormAction;
+  hidden?: Record<string, string>;
+  submitLabel?: string;
+  testId?: string;
+  className?: string;
+  // Formulaires d'ajout : on repart de champs vides après l'enregistrement.
+  resetOnSuccess?: boolean;
+  children?: ReactNode;
+}) {
+  const [state, formAction, pending] = useActionState<ActionState, FormData>(
+    action,
+    {}
+  );
+  const formRef = useRef<HTMLFormElement>(null);
+  useToasted(state, resetOnSuccess ? () => formRef.current?.reset() : undefined);
+
+  return (
+    <form
+      ref={formRef}
+      action={formAction}
+      // Envoi manuel : React ne vide pas le formulaire après l'action, la
+      // saisie reste donc à l'écran, y compris quand elle est refusée.
+      onSubmit={(event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        startTransition(() => formAction(data));
+      }}
+      className={className}
+    >
+      <HiddenFields hidden={hidden} />
+      {children}
+      <Button type="submit" size="sm" disabled={pending} data-testid={testId}>
+        {pending ? "Enregistrement…" : submitLabel}
       </Button>
     </form>
   );

@@ -371,6 +371,10 @@ export const PERMISSION_LABELS: Record<string, string> = {
   "network:write": "Réseau en exploitation — saisir",
   "supplier:read": "Fournisseurs — consulter",
   "supplier:write": "Fournisseurs — gérer",
+  "branch:operate": "Succursales — suivi quotidien",
+  "branch:team": "Succursales — équipes (salaires, disciplinaire)",
+  "operation:read": "Promotions & lancements — consulter",
+  "operation:write": "Promotions & lancements — gérer",
 };
 
 export const AUDIT_ACTION_LABELS: Record<string, string> = {
@@ -550,4 +554,54 @@ export const INCIDENT_STATUS_LABELS: Record<string, string> = {
   OUVERT: "Ouvert",
   EN_COURS: "En cours",
   RESOLU: "Résolu",
+};
+
+// Pôle Développement (étapes 60-61).
+export const PREMISES_SOURCE_LABELS: Record<string, string> = {
+  AGENT: "Agent immobilier",
+  FONCIERE: "Foncière",
+  ANNONCE: "Annonce",
+  RESEAU: "Réseau",
+  AUTRE: "Autre",
+};
+export const LEASE_STAGE_LABELS: Record<string, string> = {
+  LOI: "LOI",
+  NEGOCIATION: "Négociation",
+  SIGNE: "Bail signé",
+  ABANDONNE: "Abandonné",
+};
+export const FINANCING_STATUS_LABELS: Record<string, string> = {
+  A_ETUDIER: "À étudier",
+  EN_COURS: "En cours",
+  ACCORD: "Accord obtenu",
+  REFUS: "Refusé",
+};
+export const OPERATION_KIND_LABELS: Record<string, string> = {
+  PROMOTION: "Produit promotionnel",
+  STRATEGIE: "Stratégie promotionnelle",
+  NOUVEAU_PRODUIT: "Nouveau produit",
+};
+export const OPERATION_CHANNEL_LABELS: Record<string, string> = {
+  SUR_PLACE: "Sur place",
+  PLATEFORME: "Plateformes",
+  BORNE: "Bornes",
+};
+export const JOB_OPENING_STATUS_LABELS: Record<string, string> = {
+  OUVERT: "Ouvert",
+  POURVU: "Pourvu",
+  ANNULE: "Annulé",
+};
+export const JOB_CANDIDATE_STATUS_LABELS: Record<string, string> = {
+  RECU: "Candidature reçue",
+  ENTRETIEN: "Entretien",
+  RETENU: "Retenu",
+  REFUSE: "Refusé",
+};
+export const DISCIPLINARY_TYPE_LABELS: Record<string, string> = {
+  ENTRETIEN: "Entretien",
+  AVERTISSEMENT: "Avertissement",
+  BLAME: "Blâme",
+  MISE_A_PIED: "Mise à pied",
+  LICENCIEMENT: "Licenciement",
+  AUTRE: "Autre",
 };

@@ -50,7 +50,12 @@ export default async function VisitesPage({
   if (!can(user, "visit:read")) return <AccessDenied />;
 
   const params = await searchParams;
-  const stores = await listStores(user);
+  // Vue « succursales » (tâche SUC-02 du référentiel développement).
+  const succursales = params.reseau === "succursales";
+  const stores = (await listStores(user)).filter(
+    (s) => !succursales || s.type === "SUCCURSALE"
+  );
+  const storeIds = succursales ? stores.map((s) => s.id) : undefined;
   const storeId =
     typeof params.boutique === "string" &&
     stores.some((s) => s.id === params.boutique)
@@ -65,9 +70,9 @@ export default async function VisitesPage({
   const trendsFrom = `${addMonthsIso(today, -11).slice(0, 7)}-01`;
 
   const [visits, criteria, trends] = await Promise.all([
-    listVisits(user, { storeId, type: type as VisitFilters["type"] }),
+    listVisits(user, { storeId, storeIds, type: type as VisitFilters["type"] }),
     listCriteria(user, { includeInactive: true }),
-    getAuditTrends(user, { from: trendsFrom, to: today, storeId }),
+    getAuditTrends(user, { from: trendsFrom, to: today, storeId, storeIds }),
   ]);
 
   const canWrite = can(user, "visit:write");
@@ -82,6 +87,14 @@ export default async function VisitesPage({
             Audits, visites de courtoisie, ouvertures et interventions — avec
             compte rendu et grille de notation.
           </p>
+          {succursales ? (
+            <p className="text-sm font-medium" data-testid="network-filter">
+              Succursales uniquement ·{" "}
+              <Link href="/animation/visites" className="underline">
+                voir tout le réseau
+              </Link>
+            </p>
+          ) : null}
         </div>
         {canWrite ? (
           <CreateVisitDialog

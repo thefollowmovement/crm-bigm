@@ -164,7 +164,7 @@ describe("matrice de permissions", () => {
 
   it("les achats DPS : lecture compta/animation/franchisé (scopé), écriture et import compta", () => {
     for (const role of ROLES) {
-      const readExpected = ["ADMIN", "DIRECTION", "COMPTABILITE", "ANIMATION", "FRANCHISE"].includes(role);
+      const readExpected = ["ADMIN", "DIRECTION", "COMPTABILITE", "ANIMATION", "DEVELOPPEMENT", "FRANCHISE"].includes(role);
       const writeExpected = ["ADMIN", "DIRECTION", "COMPTABILITE"].includes(role);
       expect(can({ role }, "purchase:read")).toBe(readExpected);
       expect(can({ role }, "purchase:write")).toBe(writeExpected);
@@ -182,11 +182,13 @@ describe("matrice de permissions", () => {
     }
   });
 
-  it("le Food Cost est invisible du franchisé, modifiable par la seule direction", () => {
+  it("le Food Cost est invisible du franchisé, modifiable par la direction et le développement", () => {
     for (const role of ROLES) {
-      const readExpected = ["ADMIN", "DIRECTION", "COMPTABILITE", "ANIMATION"].includes(role);
+      // Le contrôle de gestion relève du pôle développement (référentiel CDG-01).
+      const writers = ["ADMIN", "DIRECTION", "DEVELOPPEMENT"];
+      const readExpected = [...writers, "COMPTABILITE", "ANIMATION"].includes(role);
       expect(can({ role }, "foodcost:read")).toBe(readExpected);
-      expect(can({ role }, "foodcost:write")).toBe(role === "ADMIN" || role === "DIRECTION");
+      expect(can({ role }, "foodcost:write")).toBe(writers.includes(role));
     }
   });
 

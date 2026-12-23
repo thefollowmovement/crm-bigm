@@ -3,7 +3,12 @@ import Link from "next/link";
 
 import { requireUser } from "@/lib/auth/current-user";
 import { can } from "@/lib/authz/permissions";
-import { addMonthsIso, formatDateFr, todayParis } from "@/lib/dates";
+import {
+  addMonthsIso,
+  formatDateFr,
+  monthEndIso,
+  todayParis,
+} from "@/lib/dates";
 import { formatMonthFr } from "@/lib/analytics";
 import { formatEUR } from "@/lib/money";
 import {
@@ -45,16 +50,21 @@ export default async function AchatsPage({
   const user = await requireUser();
   if (!can(user, "purchase:read")) return <AccessDenied />;
 
-  const stores = await listStores(user);
+  const params = await searchParams;
+  // Vue « succursales » (tâche SUC-03 du référentiel développement).
+  const succursales = params.reseau === "succursales";
+  const stores = (await listStores(user)).filter(
+    (s) => !succursales || s.type === "SUCCURSALE"
+  );
   if (stores.length === 0) {
     return (
       <p className="py-16 text-center text-sm text-muted-foreground">
-        Aucune boutique accessible.
+        {succursales ? "Aucune succursale." : "Aucune boutique accessible."}
       </p>
     );
   }
+  const storeIds = succursales ? stores.map((s) => s.id) : undefined;
 
-  const params = await searchParams;
   const month =
     typeof params.mois === "string" && /^\d{4}-\d{2}$/.test(params.mois)
       ? params.mois
@@ -72,8 +82,8 @@ export default async function AchatsPage({
   const [depots, purchases, ratio, depotSummary] = await Promise.all([
     listDepots(user),
     getStorePurchases(user, storeId, month),
-    getPurchasesVsRevenue(user, { from: ratioFrom, to: today }),
-    getDepotSummary(user, { from: `${month}-01`, to: `${month}-31` }),
+    getPurchasesVsRevenue(user, { from: ratioFrom, to: today, storeIds }),
+    getDepotSummary(user, { from: `${month}-01`, to: monthEndIso(month), storeIds }),
   ]);
 
   const canWrite = can(user, "purchase:write");
@@ -86,6 +96,15 @@ export default async function AchatsPage({
           <h1 className="text-2xl font-semibold">Achats DPS</h1>
           <p className="text-sm text-muted-foreground">
             Approvisionnements par dépôt, comparés au chiffre d&apos;affaires.
+            {succursales ? (
+              <span className="font-medium" data-testid="network-filter">
+                {" "}
+                Succursales uniquement ·{" "}
+                <Link href="/achats" className="underline">
+                  voir tout le réseau
+                </Link>
+              </span>
+            ) : null}
             {canWrite ? (
               <>
                 {" "}

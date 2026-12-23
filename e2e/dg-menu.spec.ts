@@ -37,6 +37,13 @@ const TREE: Record<string, string[]> = {
     "Menu boards",
   ],
   "Développement BIG M": ["Sites à l'étude", "Décisions go / no go"],
+  // Référentiel du pôle développement (étape 61).
+  "Pôle Développement": [
+    "Développement",
+    "Contrôle de gestion",
+    "Gestion de succursales",
+    "Gestion de la relation",
+  ],
 };
 
 const nav = (page: Page) => page.getByRole("navigation");

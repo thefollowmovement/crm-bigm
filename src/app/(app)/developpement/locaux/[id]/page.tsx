@@ -5,20 +5,41 @@ import { requireUser } from "@/lib/auth/current-user";
 import { can } from "@/lib/authz/permissions";
 import { PREMISES_STATUS_LABELS, SITE_DECISION_LABELS } from "@/lib/labels";
 import { listAgents } from "@/services/prospects.service";
-import { getPremises } from "@/services/premises.service";
+import { getPremises, listLeaseEvents } from "@/services/premises.service";
 import { AccessDenied } from "@/components/access-denied";
 import { EntityHistory } from "@/components/entity-history";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ViewTabs } from "@/components/view-tabs";
 
 import { EditPremisesForm, PremisesFilesForm } from "../premises-components";
+import {
+  ApplicationTab,
+  ForecastTab,
+  LeaseOfferTab,
+  LeaseTab,
+  MarketStudyTab,
+  QualificationTab,
+} from "./study-tabs";
+
+const TABS = [
+  { key: "fiche", label: "Fiche" },
+  { key: "qualification", label: "Qualification & score" },
+  { key: "etude", label: "Étude de marché" },
+  { key: "previsionnel", label: "Prévisionnel" },
+  { key: "dossier", label: "Dossier preneur" },
+  { key: "offre", label: "Offre de bail" },
+  { key: "bail", label: "Suivi du bail" },
+];
 
 export const metadata: Metadata = { title: "Fiche local" };
 
 export default async function PremisesDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ onglet?: string }>;
 }) {
   const user = await requireUser();
   if (!can(user, "development:read")) return <AccessDenied />;
@@ -27,7 +48,11 @@ export default async function PremisesDetailPage({
   const premises = await getPremises(user, id);
   if (!premises) notFound();
 
+  const { onglet } = await searchParams;
+  const tab = TABS.some((t) => t.key === onglet) ? onglet! : "fiche";
   const canWrite = can(user, "development:write");
+  const events = tab === "bail" ? await listLeaseEvents(user, id) : [];
+  const props = { site: premises, canWrite };
   const agents = canWrite ? await listAgents(user) : [];
 
   return (
@@ -45,6 +70,22 @@ export default async function PremisesDetailPage({
         ) : null}
       </div>
 
+      <ViewTabs
+        active={tab}
+        tabs={TABS.map((t) => ({
+          ...t,
+          href: `/developpement/locaux/${premises.id}?onglet=${t.key}`,
+        }))}
+      />
+
+      {tab === "qualification" ? <QualificationTab {...props} /> : null}
+      {tab === "etude" ? <MarketStudyTab {...props} /> : null}
+      {tab === "previsionnel" ? <ForecastTab {...props} /> : null}
+      {tab === "dossier" ? <ApplicationTab {...props} /> : null}
+      {tab === "offre" ? <LeaseOfferTab {...props} /> : null}
+      {tab === "bail" ? <LeaseTab {...props} events={events} /> : null}
+
+      {tab === "fiche" ? (
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
@@ -64,6 +105,7 @@ export default async function PremisesDetailPage({
                   leaseRights: premises.leaseRights,
                   status: premises.status,
                   agentId: premises.agentId,
+                  source: premises.source,
                   notes: premises.notes,
                 }}
               />
@@ -104,6 +146,7 @@ export default async function PremisesDetailPage({
           <EntityHistory user={user} tableName="premises" recordId={premises.id} />
         </div>
       </div>
+      ) : null}
     </div>
   );
 }

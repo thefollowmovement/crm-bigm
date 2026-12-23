@@ -79,6 +79,10 @@ export type Permission =
   | "network:write"
   | "supplier:read"
   | "supplier:write"
+  | "branch:operate"
+  | "branch:team"
+  | "operation:read"
+  | "operation:write"
   | "audit:read";
 
 export type Role = SessionUser["role"];
@@ -164,6 +168,12 @@ const ALL: readonly Permission[] = [
   "network:write",
   "supplier:read",
   "supplier:write",
+  // Pôle Développement (étape 61) : suivi quotidien des succursales, équipes
+  // de succursale, promotions et lancements de produits.
+  "branch:operate",
+  "branch:team",
+  "operation:read",
+  "operation:write",
   "audit:read",
 ];
 
@@ -247,6 +257,7 @@ export const PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     "opening:checklist",
     "transmission:create",
     "software:read",
+    "branch:team",
   ]),
   ANIMATION: new Set([
     "store:read",
@@ -280,6 +291,7 @@ export const PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     "network:write",
     "supplier:read",
     "supplier:write",
+    "operation:read",
   ]),
   COMMUNICATION: new Set([
     "store:read",
@@ -302,6 +314,7 @@ export const PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     "transmission:create",
     "software:read",
     "network:read",
+    "operation:read",
   ]),
   DEVELOPPEMENT: new Set([
     "store:read",
@@ -333,6 +346,18 @@ export const PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     "transmission:create",
     "software:read",
     "network:read",
+    // Référentiel d'activités du pôle (étape 61) : contrôle de gestion,
+    // gestion des succursales et supports de développement.
+    "document:write",
+    "foodcost:read",
+    "foodcost:write",
+    // Les fiches techniques portent sur les produits du référentiel.
+    "revenue:read",
+    "purchase:read",
+    "branch:operate",
+    "branch:team",
+    "operation:read",
+    "operation:write",
   ]),
   FRANCHISE: new Set([
     "store:read",

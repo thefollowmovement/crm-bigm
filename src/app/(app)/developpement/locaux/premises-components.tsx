@@ -23,7 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { PREMISES_STATUS_LABELS } from "@/lib/labels";
+import { PREMISES_SOURCE_LABELS, PREMISES_STATUS_LABELS } from "@/lib/labels";
 import type { ActionState } from "@/lib/actions/safe-action";
 
 import {
@@ -43,6 +43,7 @@ export type PremisesFormValues = {
   leaseRights: string | null;
   status: string;
   agentId: string | null;
+  source: string | null;
   notes: string | null;
 };
 
@@ -123,6 +124,22 @@ function PremisesFields({
             </SelectTrigger>
             <SelectContent>
               {Object.entries(PREMISES_STATUS_LABELS).map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label>Origine (sourcing)</Label>
+          <Select name="source" defaultValue={values?.source ?? "none"}>
+            <SelectTrigger data-testid="premises-source-select">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">—</SelectItem>
+              {Object.entries(PREMISES_SOURCE_LABELS).map(([value, label]) => (
                 <SelectItem key={value} value={value}>
                   {label}
                 </SelectItem>

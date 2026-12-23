@@ -239,6 +239,13 @@
       "when": 1797939257299,
       "tag": "0033_curly_darkhawk",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798016416880,
+      "tag": "0034_soft_sunset_bain",
+      "breakpoints": true
     }
   ]
 }

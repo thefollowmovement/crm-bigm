@@ -249,17 +249,30 @@ export type PurchasesVsRevenueRow = {
   ratioPct: string | null; // achats / CA en %, 1 décimale
 };
 
+// Intersection du périmètre de l'utilisateur (null = tout) et du filtre.
+function restrictIds(scope: string[] | null, wanted?: string[]) {
+  if (!wanted) return scope;
+  return scope === null ? wanted : scope.filter((id) => wanted.includes(id));
+}
+
 // Achats vs CA par mois (cdc §4). Depuis l'étape 52, le CA vient du journal
 // comptable : classe 7 HT des structures rattachées aux boutiques
 // (acctStructures.storeId) — une boutique sans structure liée a un CA nul.
 export async function getPurchasesVsRevenue(
   actor: SessionUser,
-  filter: { from: string; to: string; storeId?: string; region?: string }
+  filter: {
+    from: string;
+    to: string;
+    storeId?: string;
+    region?: string;
+    // Restriction à un groupe de boutiques (vue « succursales », étape 61).
+    storeIds?: string[];
+  }
 ): Promise<PurchasesVsRevenueRow[]> {
   assertCan(actor, "purchase:read");
   if (filter.storeId) await assertStoreAccess(actor, filter.storeId);
 
-  const scoped = await accessibleStoreIds(actor);
+  const scoped = restrictIds(await accessibleStoreIds(actor), filter.storeIds);
   if (scoped !== null && scoped.length === 0) return [];
 
   const purchaseConditions: SQL[] = [
@@ -333,14 +346,14 @@ export function purchaseRatioPct(purchases: string, revenue: string): string | n
 // Total des achats par dépôt sur une période.
 export async function getDepotSummary(
   actor: SessionUser,
-  period: { from: string; to: string }
+  period: { from: string; to: string; storeIds?: string[] }
 ) {
   assertCan(actor, "purchase:read");
   const conditions: SQL[] = [
     gte(dpsPurchases.date, period.from),
     lte(dpsPurchases.date, period.to),
   ];
-  const scoped = await accessibleStoreIds(actor);
+  const scoped = restrictIds(await accessibleStoreIds(actor), period.storeIds);
   if (scoped !== null) {
     if (scoped.length === 0) return [];
     conditions.push(inArray(dpsPurchases.storeId, scoped));

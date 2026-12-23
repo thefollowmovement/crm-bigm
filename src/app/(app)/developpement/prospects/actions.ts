@@ -3,12 +3,19 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import {
+  decimalString,
+  formValues,
+  optionalDate,
+  optionalText,
+} from "@/lib/actions/fields";
 import { nullable, safeFormAction } from "@/lib/actions/safe-action";
 import {
   addProspectEvent,
   attachProspectFiles,
   changeProspectStatus,
   createProspect,
+  updateCandidate,
   updateProspect,
 } from "@/services/prospects.service";
 
@@ -164,5 +171,78 @@ export const uploadProspectFilesAction = safeFormAction(
     await attachProspectFiles(actor, input.prospectId, input.files);
     revalidatePath(`/developpement/prospects/${input.prospectId}`);
     return "Document ajouté au dossier.";
+  }
+);
+
+// ── Candidat franchisé (étape 60) ────────────────────────────────
+
+const percent = decimalString.refine(
+  (v) => Number(v) <= 100,
+  "Un pourcentage va de 0 à 100."
+);
+const prospectId = z.string().uuid();
+
+function refreshCandidate(id: string) {
+  revalidatePath(`/developpement/prospects/${id}`);
+  revalidatePath("/developpement/prospects");
+}
+
+export const saveFinancingAction = safeFormAction(
+  {
+    permission: "development:write",
+    schema: z.object({
+      prospectId,
+      profile: optionalText,
+      budget: decimalString.nullable(),
+      personalContribution: decimalString.nullable(),
+      financingStatus: z
+        .enum(["A_ETUDIER", "EN_COURS", "ACCORD", "REFUS"])
+        .nullable(),
+      financingNotes: optionalText,
+    }),
+    prepare: formValues,
+  },
+  async ({ prospectId: id, ...patch }, actor) => {
+    await updateCandidate(actor, id, patch);
+    refreshCandidate(id);
+    return "Qualification du candidat enregistrée.";
+  }
+);
+
+export const savePackageAction = safeFormAction(
+  {
+    permission: "development:write",
+    schema: z.object({
+      prospectId,
+      packagePresentedDate: optionalDate,
+      entryFee: decimalString.nullable(),
+      royaltyPct: percent.nullable(),
+      packageNotes: optionalText,
+    }),
+    prepare: formValues,
+  },
+  async ({ prospectId: id, ...patch }, actor) => {
+    await updateCandidate(actor, id, patch);
+    refreshCandidate(id);
+    return "Package franchise enregistré.";
+  }
+);
+
+export const saveLegalStepsAction = safeFormAction(
+  {
+    permission: "development:write",
+    schema: z.object({
+      prospectId,
+      dipDate: optionalDate,
+      franchiseContractSentDate: optionalDate,
+      entryFeePaidDate: optionalDate,
+      franchiseSignedDate: optionalDate,
+    }),
+    prepare: formValues,
+  },
+  async ({ prospectId: id, ...patch }, actor) => {
+    await updateCandidate(actor, id, patch);
+    refreshCandidate(id);
+    return "Suivi juridique enregistré.";
   }
 );

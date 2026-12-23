@@ -203,3 +203,35 @@ export async function listDevMembers(actor: SessionUser) {
     orderBy: [asc(users.lastName)],
   });
 }
+
+// ── Candidat franchisé (étape 60, DEV-09 à DEV-11) ───────────────
+
+export type CandidateInput = Partial<
+  Pick<
+    ProspectRow,
+    | "profile"
+    | "budget"
+    | "personalContribution"
+    | "financingStatus"
+    | "financingNotes"
+    | "packagePresentedDate"
+    | "entryFee"
+    | "royaltyPct"
+    | "packageNotes"
+    | "dipDate"
+    | "franchiseContractSentDate"
+    | "entryFeePaidDate"
+    | "franchiseSignedDate"
+  >
+>;
+
+export async function updateCandidate(
+  actor: SessionUser,
+  id: string,
+  patch: CandidateInput
+) {
+  assertCan(actor, "development:write");
+  const existing = await db.query.prospects.findFirst({ where: eq(prospects.id, id) });
+  if (!existing) throw new Error("Prospect introuvable.");
+  return auditedUpdate({ id: actor.id }, prospects, id, patch);
+}

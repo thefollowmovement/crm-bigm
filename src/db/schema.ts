@@ -206,6 +206,9 @@ export const attachmentEntityEnum = pgEnum("attachment_entity", [
   "MYSTERY_VISIT",
   "LEGAL_CASE",
   "SUPPLIER_INCIDENT",
+  // Pôle Développement (étape 61)
+  "JOB_CANDIDATE",
+  "DISCIPLINARY",
 ]);
 
 // ─────────────── ANIMATION TERRAIN (étape 14) ───────────────
@@ -269,6 +272,56 @@ export const incidentStatusEnum = pgEnum("incident_status", [
   "OUVERT",
   "EN_COURS",
   "RESOLU",
+]);
+
+// Pôle Développement (étapes 60-61, référentiel d'activités).
+export const premisesSourceEnum = pgEnum("premises_source", [
+  "AGENT",
+  "FONCIERE",
+  "ANNONCE",
+  "RESEAU",
+  "AUTRE",
+]);
+export const leaseStageEnum = pgEnum("lease_stage", [
+  "LOI",
+  "NEGOCIATION",
+  "SIGNE",
+  "ABANDONNE",
+]);
+export const financingStatusEnum = pgEnum("financing_status", [
+  "A_ETUDIER",
+  "EN_COURS",
+  "ACCORD",
+  "REFUS",
+]);
+export const productOperationKindEnum = pgEnum("product_operation_kind", [
+  "PROMOTION",
+  "STRATEGIE",
+  "NOUVEAU_PRODUIT",
+]);
+export const operationChannelEnum = pgEnum("operation_channel", [
+  "SUR_PLACE",
+  "PLATEFORME",
+  "BORNE",
+]);
+export const jobOpeningStatusEnum = pgEnum("job_opening_status", [
+  "OUVERT",
+  "POURVU",
+  "ANNULE",
+]);
+export const jobCandidateStatusEnum = pgEnum("job_candidate_status", [
+  "RECU",
+  "ENTRETIEN",
+  "RETENU",
+  "REFUSE",
+]);
+export const disciplinaryTypeEnum = pgEnum("disciplinary_type", [
+  "ENTRETIEN",
+  "AVERTISSEMENT",
+  "BLAME",
+  "MISE_A_PIED",
+  "LICENCIEMENT",
+  "AUTRE",
 ]);
 
 export const visitTypeEnum = pgEnum("visit_type", [
@@ -1756,6 +1809,18 @@ export const prospects = pgTable(
     assigneeId: uuid("assignee_id").references(() => users.id),
     nextFollowUpDate: date("next_follow_up_date"),
     notes: text("notes"),
+    // ── Candidat franchisé (étape 60, DEV-09 à DEV-11) ──
+    profile: text("profile"),
+    financingStatus: financingStatusEnum("financing_status"),
+    financingNotes: text("financing_notes"),
+    packagePresentedDate: date("package_presented_date"),
+    entryFee: numeric("entry_fee", { precision: 12, scale: 2 }),
+    royaltyPct: numeric("royalty_pct", { precision: 5, scale: 2 }),
+    packageNotes: text("package_notes"),
+    dipDate: date("dip_date"),
+    franchiseContractSentDate: date("franchise_contract_sent_date"),
+    entryFeePaidDate: date("entry_fee_paid_date"),
+    franchiseSignedDate: date("franchise_signed_date"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -1805,6 +1870,31 @@ export const premises = pgTable(
     decisionDate: date("decision_date"),
     decisionById: uuid("decision_by_id").references(() => users.id),
     decisionComment: text("decision_comment"),
+    // ── Instruction du site (étape 60, DEV-01 à DEV-08) ──
+    source: premisesSourceEnum("source"),
+    // Qualification terrain, notes de 1 à 5 ; le score en est dérivé.
+    footfallScore: integer("footfall_score"),
+    competitionScore: integer("competition_score"),
+    catchmentScore: integer("catchment_score"),
+    accessibilityScore: integer("accessibility_score"),
+    fieldNotes: text("field_notes"),
+    marketStudy: text("market_study"),
+    // Prévisionnel mensuel (le point mort est dérivé, jamais stocké).
+    forecastRevenue: numeric("forecast_revenue", { precision: 12, scale: 2 }),
+    forecastFoodCostPct: numeric("forecast_food_cost_pct", { precision: 5, scale: 2 }),
+    forecastPayroll: numeric("forecast_payroll", { precision: 12, scale: 2 }),
+    forecastOtherFixed: numeric("forecast_other_fixed", { precision: 12, scale: 2 }),
+    forecastVariablePct: numeric("forecast_variable_pct", { precision: 5, scale: 2 }),
+    // Dossier de candidature preneur : clés des pièces réunies.
+    applicationDocs: text("application_docs").array().notNull().default([]),
+    // Offre de prise à bail.
+    offerDate: date("offer_date"),
+    offerRent: numeric("offer_rent", { precision: 12, scale: 2 }),
+    offerFreeMonths: integer("offer_free_months"),
+    offerSteps: text("offer_steps"),
+    offerWorks: text("offer_works"),
+    offerWorksAmount: numeric("offer_works_amount", { precision: 12, scale: 2 }),
+    leaseStage: leaseStageEnum("lease_stage"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -1812,6 +1902,25 @@ export const premises = pgTable(
       .$onUpdate(() => new Date()),
   },
   (t) => [index("premises_status_idx").on(t.status)]
+);
+
+// Historique du processus bail (étape 60, DEV-08).
+export const premisesLeaseEvents = pgTable(
+  "premises_lease_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    premisesId: uuid("premises_id")
+      .notNull()
+      .references(() => premises.id, { onDelete: "cascade" }),
+    stage: leaseStageEnum("stage").notNull(),
+    eventDate: date("event_date").notNull(),
+    notes: text("notes"),
+    createdById: uuid("created_by_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("premises_lease_events_premises_idx").on(t.premisesId)]
 );
 
 // Franchisés vendeurs / recherche d'associé (cdc §14) — module réservé
@@ -2614,6 +2723,16 @@ export const premisesRelations = relations(premises, ({ one }) => ({
   }),
 }));
 
+export const premisesLeaseEventsRelations = relations(
+  premisesLeaseEvents,
+  ({ one }) => ({
+    createdBy: one(users, {
+      fields: [premisesLeaseEvents.createdById],
+      references: [users.id],
+    }),
+  })
+);
+
 export const resaleListingsRelations = relations(resaleListings, ({ one }) => ({
   store: one(stores, { fields: [resaleListings.storeId], references: [stores.id] }),
 }));
@@ -3370,3 +3489,222 @@ export const delistings = pgTable("delistings", {
     .defaultNow()
     .$onUpdate(() => new Date()),
 });
+
+// ─────────── PÔLE DÉVELOPPEMENT (étape 61) ───────────
+
+// Promotions, stratégies promotionnelles et lancements de produits
+// (CDG-02, SUC-04, REL-02). L'état « à venir / en cours / terminée » est
+// dérivé des dates ; la mise en place est suivie ligne par ligne.
+export const productOperations = pgTable(
+  "product_operations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: productOperationKindEnum("kind").notNull(),
+    title: text("title").notNull(),
+    description: text("description"),
+    productId: uuid("product_id").references(() => products.id),
+    promoPrice: numeric("promo_price", { precision: 12, scale: 2 }),
+    startDate: date("start_date").notNull(),
+    endDate: date("end_date"),
+    objective: text("objective"),
+    result: text("result"),
+    isCancelled: boolean("is_cancelled").notNull().default(false),
+    createdById: uuid("created_by_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [index("product_operations_kind_idx").on(t.kind, t.startDate)]
+);
+
+export const productOperationItems = pgTable(
+  "product_operation_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    operationId: uuid("operation_id")
+      .notNull()
+      .references(() => productOperations.id, { onDelete: "cascade" }),
+    channel: operationChannelEnum("channel").notNull(),
+    label: text("label").notNull(),
+    done: boolean("done").notNull().default(false),
+    doneAt: timestamp("done_at", { withTimezone: true }),
+    doneById: uuid("done_by_id").references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [index("product_operation_items_operation_idx").on(t.operationId)]
+);
+
+export const productOperationsRelations = relations(
+  productOperations,
+  ({ one, many }) => ({
+    product: one(products, {
+      fields: [productOperations.productId],
+      references: [products.id],
+    }),
+    items: many(productOperationItems),
+  })
+);
+export const productOperationItemsRelations = relations(
+  productOperationItems,
+  ({ one }) => ({
+    operation: one(productOperations, {
+      fields: [productOperationItems.operationId],
+      references: [productOperations.id],
+    }),
+  })
+);
+
+// Suivi d'exploitation quotidien d'une succursale (SUC-01). Saisie
+// opérationnelle : le CA comptable reste celui du journal des pièces.
+export const branchDailyStats = pgTable(
+  "branch_daily_stats",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    storeId: uuid("store_id")
+      .notNull()
+      .references(() => stores.id),
+    date: date("date").notNull(),
+    revenue: numeric("revenue", { precision: 12, scale: 2 }).notNull(),
+    tickets: integer("tickets").notNull(),
+    createdById: uuid("created_by_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [uniqueIndex("branch_daily_stats_store_date_unique").on(t.storeId, t.date)]
+);
+export const branchDailyStatsRelations = relations(branchDailyStats, ({ one }) => ({
+  store: one(stores, { fields: [branchDailyStats.storeId], references: [stores.id] }),
+}));
+
+// Recrutement en succursale (SUC-05).
+export const jobOpenings = pgTable(
+  "job_openings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    storeId: uuid("store_id")
+      .notNull()
+      .references(() => stores.id),
+    title: text("title").notNull(),
+    contractType: employeeContractTypeEnum("contract_type").notNull(),
+    neededDate: date("needed_date"),
+    status: jobOpeningStatusEnum("status").notNull().default("OUVERT"),
+    notes: text("notes"),
+    createdById: uuid("created_by_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [index("job_openings_store_idx").on(t.storeId, t.status)]
+);
+
+export const jobCandidates = pgTable(
+  "job_candidates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    openingId: uuid("opening_id")
+      .notNull()
+      .references(() => jobOpenings.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    phone: text("phone"),
+    email: text("email"),
+    status: jobCandidateStatusEnum("status").notNull().default("RECU"),
+    notes: text("notes"),
+    createdById: uuid("created_by_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [index("job_candidates_opening_idx").on(t.openingId)]
+);
+export const jobOpeningsRelations = relations(jobOpenings, ({ one, many }) => ({
+  store: one(stores, { fields: [jobOpenings.storeId], references: [stores.id] }),
+  candidates: many(jobCandidates),
+}));
+export const jobCandidatesRelations = relations(jobCandidates, ({ one }) => ({
+  opening: one(jobOpenings, {
+    fields: [jobCandidates.openingId],
+    references: [jobOpenings.id],
+  }),
+}));
+
+// Planning des équipes de succursale (SUC-06), heures « HH:MM ».
+export const employeeShifts = pgTable(
+  "employee_shifts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    startTime: text("start_time").notNull(),
+    endTime: text("end_time").notNull(),
+    createdById: uuid("created_by_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("employee_shifts_start_unique").on(t.employeeId, t.date, t.startTime),
+    index("employee_shifts_date_idx").on(t.date),
+  ]
+);
+export const employeeShiftsRelations = relations(employeeShifts, ({ one }) => ({
+  employee: one(employees, {
+    fields: [employeeShifts.employeeId],
+    references: [employees.id],
+  }),
+}));
+
+// Suivi disciplinaire (SUC-07) — données sensibles (branch:team).
+export const disciplinaryRecords = pgTable(
+  "disciplinary_records",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "cascade" }),
+    type: disciplinaryTypeEnum("type").notNull(),
+    date: date("date").notNull(),
+    reason: text("reason").notNull(),
+    decision: text("decision"),
+    createdById: uuid("created_by_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [index("disciplinary_records_employee_idx").on(t.employeeId)]
+);
+export const disciplinaryRecordsRelations = relations(
+  disciplinaryRecords,
+  ({ one }) => ({
+    employee: one(employees, {
+      fields: [disciplinaryRecords.employeeId],
+      references: [employees.id],
+    }),
+  })
+);

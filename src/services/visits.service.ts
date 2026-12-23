@@ -90,6 +90,8 @@ export async function updateCriterion(
 // ── Visites ──────────────────────────────────────────────────────
 
 export type VisitFilters = {
+  // Restriction à un groupe de boutiques (vue « succursales », étape 61).
+  storeIds?: string[];
   storeId?: string;
   type?: VisitType;
   visitedById?: string;
@@ -98,6 +100,10 @@ export type VisitFilters = {
 export async function listVisits(actor: SessionUser, filters: VisitFilters = {}) {
   assertCan(actor, "visit:read");
   const conditions: SQL[] = [];
+  if (filters.storeIds) {
+    if (filters.storeIds.length === 0) return [];
+    conditions.push(inArray(storeVisits.storeId, filters.storeIds));
+  }
   if (filters.storeId) conditions.push(eq(storeVisits.storeId, filters.storeId));
   if (filters.type) conditions.push(eq(storeVisits.type, filters.type));
   if (filters.visitedById)
@@ -324,17 +330,22 @@ export async function getAuditTrends(
     from: string;
     to: string;
     storeId?: string;
+    storeIds?: string[];
     visitedById?: string;
     region?: string;
   }
 ): Promise<AuditTrendRow[]> {
   assertCan(actor, "visit:read");
+  if (filter.storeIds?.length === 0) return [];
   const conditions: SQL[] = [
     eq(storeVisits.type, "AUDIT"),
     eq(storeVisits.status, "FINALISEE"),
     gte(storeVisits.visitDate, filter.from),
     lte(storeVisits.visitDate, filter.to),
   ];
+  if (filter.storeIds) {
+    conditions.push(inArray(storeVisits.storeId, filter.storeIds));
+  }
   if (filter.storeId) conditions.push(eq(storeVisits.storeId, filter.storeId));
   if (filter.visitedById)
     conditions.push(eq(storeVisits.visitedById, filter.visitedById));

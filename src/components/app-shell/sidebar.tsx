@@ -2,13 +2,25 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronRight, LayoutGrid, type LucideIcon } from "lucide-react";
+import {
+  Building,
+  Calculator,
+  ChevronRight,
+  LayoutGrid,
+  Network,
+  Store,
+  type LucideIcon,
+} from "lucide-react";
 
+import { DEV_COVERED_HREFS, DEV_REFERENTIAL } from "@/lib/dev-referential";
 import { cn } from "@/lib/utils";
 import { DG_COVERED_HREFS, DG_NAV_GROUPS } from "./dg-nav-config";
 import { NAV_SECTIONS, type NavItem } from "./nav-config";
 
 type Params = { get(name: string): string | null };
+
+// Icônes des quatre blocs du référentiel développement, dans l'ordre.
+const BLOCK_ICONS = [Network, Calculator, Store, Building];
 
 // Précision avec laquelle une entrée désigne la page courante (0 = pas du
 // tout). La plus précise gagne : « /juridique?type=… » avant « /juridique ».
@@ -119,46 +131,89 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 // permissions : le filtrage UI n'est que cosmétique, la garde autoritaire
 // reste dans chaque page/action. `badges` (étape 54) : compteurs par href,
 // calculés côté serveur eux aussi. `dg` (étape 56) : menu suivant
-// l'arborescence de la direction générale.
+// l'arborescence de la direction générale. `development` (étape 61) : menu
+// suivant le référentiel d'activités du pôle développement.
 export function Sidebar({
   allowedHrefs,
   badges = {},
   dg = false,
+  development = false,
 }: {
   allowedHrefs: string[];
   badges?: Record<string, number>;
   dg?: boolean;
+  development?: boolean;
 }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const allowed = new Set(allowedHrefs);
 
-  const top = dg
-    ? NAV_SECTIONS.filter((s) => s.title === null)
-        .flatMap((s) => s.items)
+  // Menu « à arborescence » : DG ou référentiel du développement.
+  const tree = dg || development;
+  const covered = dg ? DG_COVERED_HREFS : DEV_COVERED_HREFS;
+
+  const top = tree
+    ? NAV_SECTIONS.flatMap((s) =>
+        s.title === null
+          ? s.items
+          : s.items.filter(
+              (item) =>
+                development && item.href === "/developpement/referentiel"
+            )
+      )
         .filter((item) => allowed.has(item.href))
         // « Tableau de bord » est le nom du premier groupe de l'arborescence.
-        .map((item) => (item.href === "/" ? { ...item, label: "Accueil" } : item))
+        .map((item) =>
+          dg && item.href === "/" ? { ...item, label: "Accueil" } : item
+        )
     : [];
-  const dgGroups = dg
-    ? DG_NAV_GROUPS.map((group) => ({
+  const groups = (
+    dg
+      ? DG_NAV_GROUPS.map((group) => ({
+          title: group.title,
+          icon: group.icon,
+          sections: [{ title: null as string | null, items: group.items }],
+        }))
+      : development
+        ? DEV_REFERENTIAL.map((block, i) => ({
+            title: block.title,
+            icon: BLOCK_ICONS[i],
+            sections: block.sections.map((section) => ({
+              title: section.title as string | null,
+              items: section.tasks.map((t) => ({
+                href: t.href,
+                label: `${t.code} · ${t.label}`,
+              })),
+            })),
+          }))
+        : []
+  )
+    .map((group) => {
+      const groupSections = group.sections
+        .map((s) => ({
+          title: s.title,
+          items: s.items.filter((item) => allowed.has(item.href)),
+        }))
+        .filter((s) => s.items.length > 0);
+      return {
         ...group,
-        items: group.items.filter((item) => allowed.has(item.href)),
-      })).filter((group) => group.items.length > 0)
-    : [];
-  const sections = NAV_SECTIONS.filter((s) => !dg || s.title !== null)
+        sections: groupSections,
+        items: groupSections.flatMap((s) => s.items),
+      };
+    })
+    .filter((group) => group.items.length > 0);
+  const sections = NAV_SECTIONS.filter((s) => !tree || s.title !== null)
     .map((section) => ({
       title: section.title,
       items: section.items.filter(
-        (item) =>
-          allowed.has(item.href) && !(dg && DG_COVERED_HREFS.has(item.href))
+        (item) => allowed.has(item.href) && !(tree && covered.has(item.href))
       ),
     }))
     .filter((section) => section.items.length > 0);
 
   const visible = [
     ...top,
-    ...dgGroups.flatMap((g) => g.items),
+    ...groups.flatMap((g) => g.items),
     ...sections.flatMap((s) => s.items),
   ];
   const best = Math.max(
@@ -201,7 +256,7 @@ export function Sidebar({
     <aside
       className={cn(
         "hidden shrink-0 flex-col bg-sidebar text-sidebar-foreground md:flex",
-        dg ? "w-72" : "w-60"
+        tree ? "w-72" : "w-60"
       )}
     >
       <div className="flex h-16 items-center gap-2.5 px-4">
@@ -213,14 +268,18 @@ export function Sidebar({
             CRM Big M
           </div>
           <div className="text-xs text-sidebar-foreground/80">
-            {dg ? "Direction générale" : "Réseau de franchise"}
+            {dg
+              ? "Direction générale"
+              : development
+                ? "Pôle Développement"
+                : "Réseau de franchise"}
           </div>
         </div>
       </div>
-      {dg ? (
+      {tree ? (
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-6 pt-2">
           <div className="pb-3">{renderItems(top)}</div>
-          {dgGroups.map((group, i) => (
+          {groups.map((group, i) => (
             <Group
               key={group.title}
               title={group.title}
@@ -228,7 +287,14 @@ export function Sidebar({
               open={i === 0 || group.items.some((item) => isActive(item.href))}
               count={total(group.items)}
             >
-              {renderItems(group.items)}
+              {group.sections.map((section, j) => (
+                <div key={section.title ?? j}>
+                  {section.title ? (
+                    <SectionTitle>{section.title}</SectionTitle>
+                  ) : null}
+                  {renderItems(section.items)}
+                </div>
+              ))}
             </Group>
           ))}
           {others.length > 0 ? (

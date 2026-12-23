@@ -11,17 +11,18 @@
 > (le module Finances historique est supprimé), espace prestataires
 > (rôle PRESTATAIRE), notes de frais des visites, éditeur de texte riche
 > + étapes 55 et 56 : arborescence du pôle DG (menu dédié, « À valider »,
-> « Alertes », juridique, qualité réseau, fournisseurs, outils digitaux).
+> « Alertes », juridique, qualité réseau, fournisseurs, outils digitaux)
+> + étapes 60 et 61 : référentiel d'activités du pôle Développement.
 
 ## Vue d'ensemble
 
 - **Stack** : Next.js 15 (App Router, TypeScript strict) · PostgreSQL 16 ·
   Drizzle ORM · Tailwind v4 · composants shadcn maison · recharts (graphiques).
-- **Volumétrie** : 81 tables · 71 enums · 34 migrations · 51 services ·
-  85 pages · 72 permissions · 10 rôles (+ rôles personnalisés dynamiques) ·
+- **Volumétrie** : 89 tables · 79 enums · 35 migrations · 54 services ·
+  93 pages · 77 permissions · 10 rôles (+ rôles personnalisés dynamiques) ·
   8 jobs cron · tests unitaires, d'intégration et parcours e2e Playwright.
 - **Branche de travail** : `claude/crm-interne-plan-docker-s3neyk`
-  (commits « Étape 1 » à « Étape 56 », un commit par étape, gate complet vert
+  (commits « Étape 1 » à « Étape 61 », un commit par étape, gate complet vert
   avant chacun).
 
 ## Architecture en couches (règles non négociables du CLAUDE.md)
@@ -91,6 +92,31 @@ restent sous « Autres modules ». Les autres rôles gardent le menu par pôles.
 Tables ajoutées : storeTools, openingPlans, mysteryVisits, customerRatings,
 legalCases, legalCaseEvents, supplierIncidents, delistings. Seuils env :
 `MYSTERY_SCORE_MIN` (75), `CUSTOMER_RATING_MIN` (4), `AUDIT_SCORE_MIN` (70).
+
+### Référentiel du pôle Développement (étapes 60 et 61)
+
+24 tâches en 4 blocs (`src/lib/dev-referential.ts`, source unique). Le rôle
+DEVELOPPEMENT a un menu calqué sur ces blocs ; ADMIN et DIRECTION ont un
+groupe « Pôle Développement ». Page d'ensemble :
+`/developpement/referentiel`.
+
+| Tâches | Écrans |
+| --- | --- |
+| DEV-01 à 08 (sites et bail) | `/developpement/locaux?vue=…` + onglets de la fiche (note sur 100, étude, prévisionnel et point mort, dossier preneur, offre, historique du bail) |
+| DEV-09 à 11 (candidats franchisés) | `/developpement/prospects?vue=…` + 3 cartes sur la fiche, alerte loi Doubin (DIP 20 jours avant signature ou paiement) |
+| DEV-12, 13 | rubriques documentaires `business-plans` et `pitch-decks` |
+| CDG-01 | `/foodcost` |
+| CDG-02, SUC-04, REL-02 | `/operations?type=…` (mise en place sur place, plateformes, bornes) |
+| SUC-01 | `/succursales/performances` (saisie opérationnelle, distincte du CA comptable) |
+| SUC-02, 03 | `/animation/visites?reseau=succursales` · `/achats?reseau=succursales` |
+| SUC-05 à 07 | `/succursales/recrutement` · `/planning` · `/personnel` |
+| REL-01 | `/communication` |
+
+Droits : `branch:operate` (développement + direction), `branch:team`
+(développement, RH, direction — salaires et disciplinaire des SUCCURSALES
+uniquement, jamais le siège ni les franchisés), `operation:read/write`. Le
+pôle Développement a aussi `foodcost:write`, `revenue:read`, `purchase:read`
+et `document:write`.
 
 ### Site public — vitrine « 321 Chicken » (étape 45)
 | Page | Rôle(s) | Contenu |
@@ -202,7 +228,8 @@ notes de frais), achats, food cost, produits, succursales, Big M CIE.
 ANIMATION : visites, plans, planning, formations. COMMUNICATION : tâches com +
 partenaires (écriture). RH : dossiers salariés + congés + formations.
 DEVELOPPEMENT : boutiques/franchisés/contrats (écriture), ouvertures,
-prospection, cessions. FRANCHISE : scopé à SES boutiques (contrats, docs
+prospection, cessions, food cost, promotions & lancements, suivi et équipes des
+succursales (étape 61). FRANCHISE : scopé à SES boutiques (contrats, docs
 partagés, plans d'action, achats, formations, demandes com, son projet
 d'ouverture). SALARIE : `self:clock` + `self:leave` uniquement (pointeuse +
 congés). PRESTATAIRE (étape 53) : `provider:portal` uniquement — espace
@@ -218,12 +245,15 @@ du rôle de base) et l'**entité FRANCHISEUR** : `users.franchisorMember`
 (ADMIN inclus d'office) réserve les dossiers RH/congés/fichiers des salariés
 du siège Big M CIE (`employees.storeId` NULL).
 
-## Données (73 tables, par domaine)
+## Données (89 tables, par domaine)
 
 - **Socle** : users (franchisorMember, customRoleId, acctStructureId), sessions,
   franchisees, stores, storePlatforms, contracts, documents, documentVersions,
   documentFolders, fileAttachments (title), notifications, auditLogs,
   permissionOverrides, customRoles, customRolePermissions, backups.
+- **Référentiel développement (étapes 60-61)** : premisesLeaseEvents,
+  productOperations, productOperationItems, branchDailyStats, jobOpenings,
+  jobCandidates, employeeShifts, disciplinaryRecords.
 - **Échanges & tickets** : exchanges, exchangeMessages, tickets (extraPoles),
   ticketComments, ticketAssignees.
 - **E-mails** : emailSettings (SMTP, mot de passe chiffré), emailTemplates
@@ -323,6 +353,7 @@ P&L, ratio achats/CA, coût matière, écart matière, sens des flux CIE.
   compte rendu de visite en texte riche (sanitizer maison) et pièces jointes
   titrées (54).
 - ✅ **Arborescence du pôle DG** — étapes 55 et 56.
+- ✅ **Référentiel du pôle Développement** — étapes 60 et 61.
 - ⬜ **V2 (hors périmètre — nouveau devis)** : HACCP/hygiène, contrôles
   officiels, assurances/sinistres, maintenance/travaux, parc matériel,
   non-conformités, échéances réglementaires, carnet de santé par boutique

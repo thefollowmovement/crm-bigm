@@ -1,5 +1,6 @@
 import { requireUser } from "@/lib/auth/current-user";
 import { can, type Permission } from "@/lib/authz/permissions";
+import { DEV_TASKS } from "@/lib/dev-referential";
 import { ROLE_LABELS } from "@/lib/labels";
 import { countPendingValidations } from "@/services/dg.service";
 import { countClaimsToProcess } from "@/services/expense-claims.service";
@@ -21,9 +22,13 @@ export default async function AppLayout({
   // Menu selon l'arborescence DG (étape 56) pour la direction générale.
   const dg = user.role === "ADMIN" || user.role === "DIRECTION";
 
+  // Menu du référentiel d'activités (étape 61) pour le pôle développement.
+  const development = user.role === "DEVELOPPEMENT";
+
   const allowedHrefs = [
     ...NAV_SECTIONS.flatMap((s) => s.items),
     ...(dg ? DG_NAV_GROUPS.flatMap((g) => g.items) : []),
+    ...(development ? DEV_TASKS : []),
   ]
     .filter(
       (item) =>
@@ -42,7 +47,12 @@ export default async function AppLayout({
 
   return (
     <div className="flex min-h-screen">
-      <Sidebar allowedHrefs={allowedHrefs} badges={badges} dg={dg} />
+      <Sidebar
+        allowedHrefs={allowedHrefs}
+        badges={badges}
+        dg={dg}
+        development={development}
+      />
       <div className="flex min-w-0 flex-1 flex-col">
         {user.impersonatorUserId ? (
           <div

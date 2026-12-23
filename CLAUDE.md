@@ -354,6 +354,22 @@ toujours enregistrés en négatif (l'import garde le signe du fichier) ;
 transmission convertie = statut figé ; envoi > 25 Mo au total bloqué côté
 navigateur (`lib/files/total-size.ts`).
 
+**RÉFÉRENTIEL DU PÔLE DÉVELOPPEMENT LIVRÉ (étapes 60-61)** : 24 tâches en
+4 blocs, source unique `lib/dev-referential.ts` (menu du rôle DEVELOPPEMENT,
+groupe « Pôle Développement » pour ADMIN/DIRECTION,
+`/developpement/referentiel`). Instruction des sites sur `premises`
+(notation, étude, prévisionnel `lib/site-study.ts`, dossier, offre, bail avec
+`premisesLeaseEvents`) · candidats franchisés sur `prospects` (financement,
+package, DIP avec alerte `lib/dip.ts` non bloquante) · rubriques
+`business-plans`/`pitch-decks` · `/operations` (promotions, stratégies,
+lancements ; état dérivé `lib/operations.ts`) · succursales :
+`branchDailyStats` (saisie opérationnelle — le CA comptable reste le
+journal), recrutement, `employeeShifts` + masse salariale, disciplinaire
+(`services/branch-team.service.ts`, SUCCURSALES uniquement, PJ
+JOB_CANDIDATE/DISCIPLINARY auditées). Permissions `branch:operate`,
+`branch:team`, `operation:read/write`. Un formulaire en ligne utilise
+`ActionForm` (form-dialog.tsx), qui ne vide pas la saisie.
+
 **Process par étape (non négociable)** : implémenter (nouvelle table = ajout
 dans `src/db/schema.ts` + `npm run db:generate`, jamais de SQL à la main) →
 `npm run gate` (ou `gate:full` si UI) vert → commit en français « Étape N : … »

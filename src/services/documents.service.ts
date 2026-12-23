@@ -208,6 +208,15 @@ export const SYSTEM_FOLDERS = {
     key: "MANUEL_SAVOIR_FAIRE",
     name: "Manuel du savoir-faire BIG M",
   },
+  // Pôle Développement (étape 60, DEV-12 et DEV-13).
+  "business-plans": {
+    key: "BUSINESS_PLANS",
+    name: "Business plans et modèles financiers",
+  },
+  "pitch-decks": {
+    key: "PITCH_DECKS",
+    name: "Pitch decks et supports de développement",
+  },
 } as const;
 
 export type SystemFolderSlug = keyof typeof SYSTEM_FOLDERS;
@@ -222,7 +231,8 @@ export async function ensureSystemFolder(
     where: eq(documentFolders.systemKey, key),
   });
   if (existing) return existing.id;
-  if (!can(actor, "document:folder")) return null;
+  // La rubrique est fixe : quiconque publie des documents peut l'ouvrir.
+  if (!can(actor, "document:folder") && !can(actor, "document:write")) return null;
   // Un dossier racine du même nom, créé à la main, est repris tel quel.
   const sameName = await db.query.documentFolders.findFirst({
     where: and(

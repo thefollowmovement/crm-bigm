@@ -19,6 +19,8 @@ import {
   tickets,
   trainings,
   transmissions,
+  disciplinaryRecords,
+  jobCandidates,
 } from "@/db/schema";
 import type { SessionUser } from "@/lib/auth/session";
 import { can } from "@/lib/authz/permissions";
@@ -30,6 +32,25 @@ async function storeAllowed(user: SessionUser, storeId: string | null) {
   const scoped = await accessibleStoreIds(user);
   if (scoped === null) return true;
   return storeId !== null && scoped.includes(storeId);
+}
+
+// Succursale dont relève une pièce de recrutement ou disciplinaire.
+async function branchTeamStoreId(
+  entityType: "JOB_CANDIDATE" | "DISCIPLINARY",
+  entityId: string
+): Promise<string | null> {
+  if (entityType === "JOB_CANDIDATE") {
+    const candidate = await db.query.jobCandidates.findFirst({
+      where: eq(jobCandidates.id, entityId),
+      with: { opening: true },
+    });
+    return candidate?.opening.storeId ?? null;
+  }
+  const record = await db.query.disciplinaryRecords.findFirst({
+    where: eq(disciplinaryRecords.id, entityId),
+    with: { employee: true },
+  });
+  return record?.employee.storeId ?? null;
 }
 
 // Décide si `user` peut télécharger ce fichier, selon l'entité parente.
@@ -199,6 +220,19 @@ export async function canDownloadFile(
         }
       }
       return deny;
+    }
+    case "JOB_CANDIDATE":
+    case "DISCIPLINARY": {
+      // CV et pièces disciplinaires des succursales (étape 61) : données
+      // personnelles, consultation journalisée. Le périmètre boutique
+      // s'applique aussi (droit délégué à un franchisé, par exemple).
+      if (!can(user, "branch:team")) return deny;
+      const storeId = await branchTeamStoreId(
+        attachment.entityType,
+        attachment.entityId ?? ""
+      );
+      if (!storeId || !(await storeAllowed(user, storeId))) return deny;
+      return { allowed: true, audit: true };
     }
     case "PROSPECT":
     case "PREMISES": {

@@ -13,6 +13,7 @@ import {
   listProspects,
 } from "@/services/prospects.service";
 import { AccessDenied } from "@/components/access-denied";
+import { ViewTabs } from "@/components/view-tabs";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -24,6 +25,7 @@ import {
 } from "@/components/ui/table";
 
 import { CreateProspectDialog, ProspectStatusFilter } from "./prospect-components";
+import { PROSPECT_VIEWS } from "./views";
 
 export const metadata: Metadata = { title: "Prospects" };
 
@@ -48,6 +50,11 @@ export default async function ProspectsPage({
   if (!can(user, "development:read")) return <AccessDenied />;
 
   const params = await searchParams;
+  const vue =
+    typeof params.vue === "string" && Object.hasOwn(PROSPECT_VIEWS, params.vue)
+      ? params.vue
+      : null;
+  const view = vue ? PROSPECT_VIEWS[vue] : null;
   const status =
     typeof params.statut === "string" && STATUSES.includes(params.statut)
       ? (params.statut as ProspectStatus)
@@ -73,7 +80,8 @@ export default async function ProspectsPage({
         <div>
           <h1 className="text-2xl font-semibold">Pipeline prospects</h1>
           <p className="text-sm text-muted-foreground">
-            Candidats franchisés : du premier contact à l&apos;ouverture.
+            {view?.description ??
+              "Candidats franchisés : du premier contact à l'ouverture."}
           </p>
         </div>
         {canWrite ? (
@@ -87,6 +95,61 @@ export default async function ProspectsPage({
         ) : null}
       </div>
 
+      <ViewTabs
+        active={vue ?? "pipeline"}
+        tabs={[
+          { key: "pipeline", label: "Pipeline", href: "/developpement/prospects" },
+          ...Object.entries(PROSPECT_VIEWS).map(([k, v]) => ({
+            key: k,
+            label: v.label,
+            href: `/developpement/prospects?vue=${k}`,
+          })),
+        ]}
+      />
+
+      {view ? (
+        <div className="rounded-xl border bg-card">
+          <Table data-testid="candidates-table">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Nom</TableHead>
+                {view.columns.map((c) => (
+                  <TableHead key={c.head}>{c.head}</TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {prospects.length === 0 ? (
+                <TableRow>
+                  <TableCell
+                    colSpan={view.columns.length + 1}
+                    className="py-10 text-center text-muted-foreground"
+                  >
+                    Aucun candidat.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                prospects.map((prospect) => (
+                  <TableRow key={prospect.id}>
+                    <TableCell>
+                      <Link
+                        href={`/developpement/prospects/${prospect.id}#${vue}`}
+                        className="font-medium underline-offset-2 hover:underline"
+                      >
+                        {prospect.firstName} {prospect.lastName}
+                      </Link>
+                    </TableCell>
+                    {view.columns.map((c) => (
+                      <TableCell key={c.head}>{c.cell(prospect)}</TableCell>
+                    ))}
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      ) : (
+        <>
       <div className="flex flex-wrap gap-2" data-testid="prospect-pipeline">
         {Object.entries(PROSPECT_STATUS_LABELS).map(([value, label]) => (
           <Badge key={value} variant={value === status ? "default" : "secondary"}>
@@ -165,6 +228,8 @@ export default async function ProspectsPage({
           </TableBody>
         </Table>
       </div>
+        </>
+      )}
     </div>
   );
 }

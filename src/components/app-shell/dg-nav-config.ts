@@ -4,6 +4,7 @@ import {
   Building,
   FileText,
   Gavel,
+  ListTree,
   Network,
   Rocket,
   Sprout,
@@ -12,6 +13,8 @@ import {
   LayoutDashboard,
   type LucideIcon,
 } from "lucide-react";
+
+import { DEV_REFERENTIAL } from "@/lib/dev-referential";
 
 // Menu du pôle DG (étape 56) : reproduit l'arborescence transmise par la
 // direction générale. Il remplace le menu par pôles pour ADMIN et DIRECTION ;
@@ -223,6 +226,17 @@ export const DG_NAV_GROUPS: DgNavGroup[] = [
       },
     ],
   },
+  {
+    // Référentiel d'activités du pôle développement (étape 61) : un accès par
+    // bloc pour la direction.
+    title: "Pôle Développement",
+    icon: ListTree,
+    items: DEV_REFERENTIAL.map((block, i) => ({
+      href: `/developpement/referentiel?bloc=${i + 1}`,
+      label: block.title,
+      permission: "development:read",
+    })),
+  },
 ];
 
 // Entrées du menu général déjà couvertes par l'arborescence : elles ne sont
@@ -241,4 +255,5 @@ export const DG_COVERED_HREFS = new Set([
   "/fournisseurs/dereferencements",
   "/fournisseurs/incidents",
   "/outils/pos-kds",
+  "/developpement/referentiel",
 ]);
