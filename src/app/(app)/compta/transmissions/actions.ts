@@ -42,6 +42,7 @@ const createSchema = z.object({
     "ANIMATION",
     "COMMUNICATION",
     "DEVELOPPEMENT",
+    "APPRO",
   ]),
   structureId: z.string().uuid().nullable(),
   storeId: z.string().uuid().nullable(),

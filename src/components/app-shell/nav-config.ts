@@ -27,6 +27,7 @@ import {
   TabletSmartphone,
   Tags,
   TriangleAlert,
+  Truck,
   GraduationCap,
   Handshake,
   IdCard,
@@ -293,6 +294,12 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     title: "Développement",
     items: [
+      {
+        href: "/appro",
+        label: "Fournisseurs & livraison",
+        icon: Truck,
+        permission: "supply:read",
+      },
       {
         href: "/developpement/referentiel",
         label: "Référentiel du pôle",

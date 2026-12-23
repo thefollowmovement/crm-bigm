@@ -34,6 +34,7 @@ const roleSchema = z.enum([
   "ANIMATION",
   "COMMUNICATION",
   "DEVELOPPEMENT",
+  "APPRO",
   "FRANCHISE",
   "SALARIE",
   // Prestataire externe (étape 53) — rattachement à une structure via la
@@ -47,6 +48,7 @@ const poleSchema = z.enum([
   "ANIMATION",
   "COMMUNICATION",
   "DEVELOPPEMENT",
+  "APPRO",
 ]);
 
 const baseUserSchema = z.object({

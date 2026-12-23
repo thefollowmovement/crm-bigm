@@ -1,5 +1,6 @@
 import { requireUser } from "@/lib/auth/current-user";
 import { can, type Permission } from "@/lib/authz/permissions";
+import { APPRO_TASKS } from "@/lib/appro-referential";
 import { DEV_TASKS } from "@/lib/dev-referential";
 import { ROLE_LABELS } from "@/lib/labels";
 import { countPendingValidations } from "@/services/dg.service";
@@ -24,11 +25,16 @@ export default async function AppLayout({
 
   // Menu du référentiel d'activités (étape 61) pour le pôle développement.
   const development = user.role === "DEVELOPPEMENT";
+  // Menu du pôle Fournisseurs & livraison (étape 62).
+  const appro = user.role === "APPRO";
 
   const allowedHrefs = [
     ...NAV_SECTIONS.flatMap((s) => s.items),
     ...(dg ? DG_NAV_GROUPS.flatMap((g) => g.items) : []),
     ...(development ? DEV_TASKS : []),
+    ...(appro
+      ? [{ href: "/appro", permission: "supply:read" }, ...APPRO_TASKS]
+      : []),
   ]
     .filter(
       (item) =>
@@ -52,6 +58,7 @@ export default async function AppLayout({
         badges={badges}
         dg={dg}
         development={development}
+        appro={appro}
       />
       <div className="flex min-w-0 flex-1 flex-col">
         {user.impersonatorUserId ? (

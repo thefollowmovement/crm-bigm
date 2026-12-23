@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/table";
 import { TimeSeriesChart } from "@/components/charts/charts";
 
+import { getApproReporting } from "@/services/appro-reporting.service";
 import { DashboardAgenda } from "./dashboard-agenda";
 import { StoreFilter } from "./dashboard-filters";
 
@@ -123,6 +124,8 @@ export default async function DashboardPage({
         <SalarieDashboard />
       ) : user.role === "PRESTATAIRE" ? (
         <PrestataireDashboard />
+      ) : user.role === "APPRO" ? (
+        <ApproDashboard user={user} />
       ) : (
         <NetworkDashboard user={user} />
       )}
@@ -171,6 +174,32 @@ function PrestataireDashboard() {
         </Link>
       </CardContent>
     </Card>
+  );
+}
+
+// ── Vue Fournisseurs & livraison (étape 62) ──────────────────────
+
+async function ApproDashboard({ user }: { user: SessionUser }) {
+  // Un droit retiré via « Droits d'accès » masque simplement la synthèse.
+  if (!can(user, "supply:read")) return null;
+  const { dps, delivery } = await getApproReporting(user, todayParis().slice(0, 7));
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Kpi label="Ruptures en cours" value={dps.openStockouts.length} />
+        <Kpi label="Livraisons DPS en retard" value={dps.lateOrders} />
+        <Kpi label="Inventaires incomplets" value={dps.lateRounds} />
+        {delivery ? (
+          <Kpi label="Incidents plateformes ouverts" value={delivery.openIncidents} />
+        ) : null}
+      </div>
+      <Link
+        href="/appro"
+        className="text-sm font-medium underline-offset-2 hover:underline"
+      >
+        Toutes les activités du pôle →
+      </Link>
+    </div>
   );
 }
 

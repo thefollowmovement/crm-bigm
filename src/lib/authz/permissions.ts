@@ -83,6 +83,11 @@ export type Permission =
   | "branch:team"
   | "operation:read"
   | "operation:write"
+  // Pôle Fournisseurs & livraison (étape 62).
+  | "supply:read"
+  | "supply:write"
+  | "delivery:read"
+  | "delivery:write"
   | "audit:read";
 
 export type Role = SessionUser["role"];
@@ -174,6 +179,11 @@ const ALL: readonly Permission[] = [
   "branch:team",
   "operation:read",
   "operation:write",
+  // Pôle Fournisseurs & livraison (étape 62) : DPS et plateformes.
+  "supply:read",
+  "supply:write",
+  "delivery:read",
+  "delivery:write",
   "audit:read",
 ];
 
@@ -358,6 +368,40 @@ export const PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     "branch:team",
     "operation:read",
     "operation:write",
+  ]),
+  // Référentiel d'activités du pôle (étape 62) : lien fournisseur DPS,
+  // plateformes de livraison, relation franchisés.
+  APPRO: new Set([
+    "store:read",
+    "franchisee:read",
+    "document:read",
+    "exchange:read",
+    "exchange:write",
+    "ticket:read",
+    "ticket:write",
+    "commtask:read",
+    "commtask:request",
+    "partner:read",
+    "opening:read",
+    "opening:checklist",
+    "transmission:create",
+    "software:read",
+    "network:read",
+    "supplier:read",
+    "supplier:write",
+    // Dépôts, achats et mercuriale (les tarifs sont ceux du Food Cost).
+    "purchase:read",
+    "purchase:write",
+    "foodcost:read",
+    "foodcost:write",
+    // Produits du référentiel (menus des plateformes, stats fournisseurs).
+    "revenue:read",
+    "operation:read",
+    "operation:write",
+    "supply:read",
+    "supply:write",
+    "delivery:read",
+    "delivery:write",
   ]),
   FRANCHISE: new Set([
     "store:read",

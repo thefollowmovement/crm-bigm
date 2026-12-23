@@ -40,6 +40,8 @@ export const roleEnum = pgEnum("role", [
   // PRESTATAIRE (étape 53) : client comptable externe — espace dédié
   // /prestataire scopé sur SA structure (users.acctStructureId), rien d'autre.
   "PRESTATAIRE",
+  // APPRO (étape 62) : pôle Fournisseur DPS & plateformes de livraison.
+  "APPRO",
 ]);
 
 export const poleEnum = pgEnum("pole", [
@@ -49,6 +51,7 @@ export const poleEnum = pgEnum("pole", [
   "ANIMATION",
   "COMMUNICATION",
   "DEVELOPPEMENT",
+  "APPRO",
 ]);
 
 export const storeTypeEnum = pgEnum("store_type", ["FRANCHISE", "SUCCURSALE"]);
@@ -60,11 +63,95 @@ export const storeStatusEnum = pgEnum("store_status", [
   "FERMEE",
 ]);
 
+// ── Fournisseurs & livraison (étape 62) ──
+export const supplyCategoryEnum = pgEnum("supply_category", [
+  "ALIMENTAIRE",
+  "SAUCE",
+  "EMBALLAGE",
+  "JOUET",
+  "MERCH",
+  "AUTRE",
+]);
+export const platformStatusEnum = pgEnum("platform_status", [
+  "EN_ATTENTE",
+  "ACTIF",
+  "SUSPENDU",
+]);
+export const supplyOrderKindEnum = pgEnum("supply_order_kind", [
+  "COMMANDE",
+  "DISPATCH",
+]);
+export const supplyOrderStatusEnum = pgEnum("supply_order_status", [
+  "COMMANDEE",
+  "CONFIRMEE",
+  "EXPEDIEE",
+  "LIVREE",
+  "ANNULEE",
+]);
+export const packagingStatusEnum = pgEnum("packaging_status", [
+  "IDEE",
+  "EN_TEST",
+  "VALIDE",
+  "DEPLOYE",
+  "ABANDONNE",
+]);
+export const campaignTypeEnum = pgEnum("supply_campaign_type", [
+  "JOUETS",
+  "MERCH",
+]);
+export const campaignStatusEnum = pgEnum("supply_campaign_status", [
+  "A_COMMANDER",
+  "COMMANDE",
+  "CONDITIONNE",
+  "REPARTI",
+  "TERMINE",
+]);
+export const followUpTypeEnum = pgEnum("follow_up_type", [
+  "VISITE_CENTRALE",
+  "REUNION_DPS",
+  "ECHANGE_DEPOT",
+  "POINT_UBER_EATS",
+  "POINT_SAVOUR",
+  "AUTRE",
+]);
+export const agreementStatusEnum = pgEnum("platform_agreement_status", [
+  "NEGOCIATION",
+  "ACTIF",
+  "TERMINE",
+]);
+export const platformIncidentTypeEnum = pgEnum("platform_incident_type", [
+  "STORE_FERME",
+  "MAUVAISE_NOTE",
+  "RECLAMATION",
+  "REMBOURSEMENT",
+  "AUTRE",
+]);
+export const platformIncidentStatusEnum = pgEnum("platform_incident_status", [
+  "OUVERT",
+  "RESOLU",
+]);
+export const appRequestTypeEnum = pgEnum("app_request_type", [
+  "BUG",
+  "EVOLUTION",
+]);
+export const appRequestStatusEnum = pgEnum("app_request_status", [
+  "A_TRANSMETTRE",
+  "TRANSMIS",
+  "EN_COURS",
+  "LIVRE",
+]);
+export const appRequestPriorityEnum = pgEnum("app_request_priority", [
+  "BASSE",
+  "NORMALE",
+  "HAUTE",
+]);
+
 export const platformTypeEnum = pgEnum("platform_type", [
   "UBER_EATS",
   "DELIVEROO",
   "JUST_EAT",
   "AUTRE",
+  "APPLI_BIG_M",
 ]);
 
 export const contractTypeEnum = pgEnum("contract_type", [
@@ -209,6 +296,7 @@ export const attachmentEntityEnum = pgEnum("attachment_entity", [
   // Pôle Développement (étape 61)
   "JOB_CANDIDATE",
   "DISCIPLINARY",
+  "PLATFORM_AGREEMENT",
 ]);
 
 // ─────────────── ANIMATION TERRAIN (étape 14) ───────────────
@@ -616,6 +704,9 @@ export const storePlatforms = pgTable(
     accountRef: text("account_ref"),
     isActive: boolean("is_active").notNull().default(true),
     activatedAt: date("activated_at"),
+    // Étape 62 : distingue « en attente » de « suspendu » quand le compte est
+    // inactif (un compte actif est toujours ACTIF, cf. lib/delivery.ts).
+    status: platformStatusEnum("status"),
   },
   (t) => [uniqueIndex("store_platforms_store_platform_unique").on(t.storeId, t.platform)]
 );
@@ -1278,6 +1369,11 @@ export const ingredients = pgTable(
     name: text("name").notNull(),
     unit: ingredientUnitEnum("unit").notNull(),
     isActive: boolean("is_active").notNull().default(true),
+    // Mercuriale (étape 62) : référence fournisseur, famille d'achat et
+    // article remplaçant.
+    reference: text("reference"),
+    category: supplyCategoryEnum("category").notNull().default("ALIMENTAIRE"),
+    replacedById: uuid("replaced_by_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -1409,6 +1505,10 @@ export const depots = pgTable(
     name: text("name").notNull(),
     city: text("city"),
     isActive: boolean("is_active").notNull().default(true),
+    // Contact du dépôt et repérage de la centrale DPS (étape 62).
+    contactName: text("contact_name"),
+    contactPhone: text("contact_phone"),
+    isCentral: boolean("is_central").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -3708,3 +3808,281 @@ export const disciplinaryRecordsRelations = relations(
     }),
   })
 );
+
+// ── Fournisseurs & livraison (étape 62) ──────────────────────────
+
+export const supplyCampaigns = pgTable("supply_campaigns", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  type: campaignTypeEnum("type").notNull(),
+  title: text("title").notNull(),
+  status: campaignStatusEnum("status").notNull().default("A_COMMANDER"),
+  quantity: integer("quantity"),
+  orderDate: date("order_date"),
+  packDate: date("pack_date"),
+  dispatchDate: date("dispatch_date"),
+  startDate: date("start_date").notNull(),
+  notes: text("notes"),
+  createdById: uuid("created_by_id")
+    .notNull()
+    .references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const supplyOrders = pgTable("supply_orders", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  kind: supplyOrderKindEnum("kind").notNull().default("COMMANDE"),
+  category: supplyCategoryEnum("category").notNull().default("ALIMENTAIRE"),
+  supplier: text("supplier").notNull().default("DPS"),
+  // Destination : obligatoire pour un dispatch, centrale sinon.
+  depotId: uuid("depot_id")
+    .references(() => depots.id),
+  campaignId: uuid("campaign_id")
+    .references(() => supplyCampaigns.id),
+  orderDate: date("order_date").notNull(),
+  expectedDate: date("expected_date"),
+  deliveredDate: date("delivered_date"),
+  status: supplyOrderStatusEnum("status").notNull().default("COMMANDEE"),
+  notes: text("notes"),
+  createdById: uuid("created_by_id")
+    .notNull()
+    .references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const supplyOrderLines = pgTable("supply_order_lines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orderId: uuid("order_id")
+    .notNull()
+    .references(() => supplyOrders.id, { onDelete: "cascade" }),
+  ingredientId: uuid("ingredient_id")
+    .notNull()
+    .references(() => ingredients.id),
+  quantity: numeric("quantity", { precision: 12, scale: 3 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const inventoryRounds = pgTable("inventory_rounds", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  title: text("title").notNull(),
+  dueDate: date("due_date").notNull(),
+  // Sélection d'articles à compter.
+  ingredientIds: text("ingredient_ids").array().notNull(),
+  createdById: uuid("created_by_id")
+    .notNull()
+    .references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const inventoryCounts = pgTable("inventory_counts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  roundId: uuid("round_id")
+    .notNull()
+    .references(() => inventoryRounds.id, { onDelete: "cascade" }),
+  depotId: uuid("depot_id")
+    .notNull()
+    .references(() => depots.id),
+  countedOn: date("counted_on").notNull(),
+  createdById: uuid("created_by_id")
+    .notNull()
+    .references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("inventory_counts_round_depot_unique").on(t.roundId, t.depotId)]);
+
+export const inventoryLines = pgTable("inventory_lines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  countId: uuid("count_id")
+    .notNull()
+    .references(() => inventoryCounts.id, { onDelete: "cascade" }),
+  ingredientId: uuid("ingredient_id")
+    .notNull()
+    .references(() => ingredients.id),
+  quantity: numeric("quantity", { precision: 12, scale: 3 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("inventory_lines_count_ingredient_unique").on(t.countId, t.ingredientId)]);
+
+export const stockouts = pgTable("stockouts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  ingredientId: uuid("ingredient_id")
+    .notNull()
+    .references(() => ingredients.id),
+  depotId: uuid("depot_id")
+    .references(() => depots.id),
+  startDate: date("start_date").notNull(),
+  expectedDate: date("expected_date"),
+  resolvedDate: date("resolved_date"),
+  notes: text("notes"),
+  createdById: uuid("created_by_id")
+    .notNull()
+    .references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const packagingChanges = pgTable("packaging_changes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  title: text("title").notNull(),
+  ingredientId: uuid("ingredient_id")
+    .references(() => ingredients.id),
+  status: packagingStatusEnum("status").notNull().default("IDEE"),
+  targetDate: date("target_date"),
+  notes: text("notes"),
+  createdById: uuid("created_by_id")
+    .notNull()
+    .references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const followUps = pgTable("follow_ups", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  type: followUpTypeEnum("type").notNull(),
+  date: date("date").notNull(),
+  title: text("title").notNull(),
+  participants: text("participants"),
+  notes: text("notes"),
+  actions: text("actions"),
+  depotId: uuid("depot_id")
+    .references(() => depots.id),
+  createdById: uuid("created_by_id")
+    .notNull()
+    .references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const statSuppliers = pgTable("stat_suppliers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  email: text("email"),
+  productIds: text("product_ids").array().notNull().default([]),
+  createdById: uuid("created_by_id")
+    .notNull()
+    .references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const statSends = pgTable("stat_sends", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  supplierId: uuid("supplier_id")
+    .notNull()
+    .references(() => statSuppliers.id, { onDelete: "cascade" }),
+  // ex. « 2026-T4 »
+  quarter: text("quarter").notNull(),
+  sentOn: date("sent_on").notNull(),
+  createdById: uuid("created_by_id")
+    .notNull()
+    .references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("stat_sends_supplier_quarter_unique").on(t.supplierId, t.quarter)]);
+
+export const platformAgreements = pgTable("platform_agreements", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  platform: platformTypeEnum("platform").notNull(),
+  status: agreementStatusEnum("status").notNull().default("NEGOCIATION"),
+  commissionPct: numeric("commission_pct", { precision: 5, scale: 2 }),
+  bonus: text("bonus"),
+  conditions: text("conditions"),
+  startDate: date("start_date"),
+  endDate: date("end_date"),
+  createdById: uuid("created_by_id")
+    .notNull()
+    .references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const platformIncidents = pgTable("platform_incidents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  storeId: uuid("store_id")
+    .notNull()
+    .references(() => stores.id),
+  platform: platformTypeEnum("platform").notNull(),
+  type: platformIncidentTypeEnum("type").notNull(),
+  status: platformIncidentStatusEnum("status").notNull().default("OUVERT"),
+  date: date("date").notNull(),
+  refundAmount: numeric("refund_amount", { precision: 12, scale: 2 }),
+  description: text("description").notNull(),
+  resolution: text("resolution"),
+  createdById: uuid("created_by_id")
+    .notNull()
+    .references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const platformStats = pgTable("platform_stats", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  storeId: uuid("store_id")
+    .notNull()
+    .references(() => stores.id),
+  platform: platformTypeEnum("platform").notNull(),
+  // Lundi de la semaine.
+  weekStart: date("week_start").notNull(),
+  revenue: numeric("revenue", { precision: 12, scale: 2 }).notNull(),
+  orders: integer("orders").notNull(),
+  rating: numeric("rating", { precision: 3, scale: 2 }),
+  cancellations: integer("cancellations").notNull().default(0),
+  createdById: uuid("created_by_id")
+    .notNull()
+    .references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("platform_stats_store_platform_week_unique").on(t.storeId, t.platform, t.weekStart)]);
+
+export const channelListings = pgTable("channel_listings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  productId: uuid("product_id")
+    .notNull()
+    .references(() => products.id, { onDelete: "cascade" }),
+  platform: platformTypeEnum("platform").notNull(),
+  price: numeric("price", { precision: 12, scale: 2 }),
+  isListed: boolean("is_listed").notNull().default(true),
+  photoOk: boolean("photo_ok").notNull().default(false),
+  createdById: uuid("created_by_id")
+    .notNull()
+    .references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("channel_listings_product_platform_unique").on(t.productId, t.platform)]);
+
+export const appRequests = pgTable("app_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  type: appRequestTypeEnum("type").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  priority: appRequestPriorityEnum("priority").notNull().default("NORMALE"),
+  status: appRequestStatusEnum("status").notNull().default("A_TRANSMETTRE"),
+  sentDate: date("sent_date"),
+  deliveredDate: date("delivered_date"),
+  createdById: uuid("created_by_id")
+    .notNull()
+    .references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const supplyOrdersRelations = relations(supplyOrders, ({ one, many }) => ({
+  depot: one(depots, { fields: [supplyOrders.depotId], references: [depots.id] }),
+  lines: many(supplyOrderLines),
+}));
+export const supplyOrderLinesRelations = relations(supplyOrderLines, ({ one }) => ({
+  order: one(supplyOrders, { fields: [supplyOrderLines.orderId], references: [supplyOrders.id] }),
+  ingredient: one(ingredients, { fields: [supplyOrderLines.ingredientId], references: [ingredients.id] }),
+}));
+export const inventoryRoundsRelations = relations(inventoryRounds, ({ many }) => ({
+  counts: many(inventoryCounts),
+}));
+export const inventoryCountsRelations = relations(inventoryCounts, ({ one, many }) => ({
+  round: one(inventoryRounds, { fields: [inventoryCounts.roundId], references: [inventoryRounds.id] }),
+  depot: one(depots, { fields: [inventoryCounts.depotId], references: [depots.id] }),
+  lines: many(inventoryLines),
+}));
+export const inventoryLinesRelations = relations(inventoryLines, ({ one }) => ({
+  count: one(inventoryCounts, { fields: [inventoryLines.countId], references: [inventoryCounts.id] }),
+  ingredient: one(ingredients, { fields: [inventoryLines.ingredientId], references: [ingredients.id] }),
+}));
+export const stockoutsRelations = relations(stockouts, ({ one }) => ({
+  ingredient: one(ingredients, { fields: [stockouts.ingredientId], references: [ingredients.id] }),
+  depot: one(depots, { fields: [stockouts.depotId], references: [depots.id] }),
+}));
+export const platformIncidentsRelations = relations(platformIncidents, ({ one }) => ({
+  store: one(stores, { fields: [platformIncidents.storeId], references: [stores.id] }),
+}));
+export const platformStatsRelations = relations(platformStats, ({ one }) => ({
+  store: one(stores, { fields: [platformStats.storeId], references: [stores.id] }),
+}));
+export const followUpsRelations = relations(followUps, ({ one }) => ({
+  depot: one(depots, { fields: [followUps.depotId], references: [depots.id] }),
+}));

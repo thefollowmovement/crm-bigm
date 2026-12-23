@@ -8,10 +8,14 @@ import {
   ChevronRight,
   LayoutGrid,
   Network,
+  Shuffle,
   Store,
+  Truck,
+  Bike,
   type LucideIcon,
 } from "lucide-react";
 
+import { APPRO_COVERED_HREFS, APPRO_REFERENTIAL } from "@/lib/appro-referential";
 import { DEV_COVERED_HREFS, DEV_REFERENTIAL } from "@/lib/dev-referential";
 import { cn } from "@/lib/utils";
 import { DG_COVERED_HREFS, DG_NAV_GROUPS } from "./dg-nav-config";
@@ -21,6 +25,8 @@ type Params = { get(name: string): string | null };
 
 // Icônes des quatre blocs du référentiel développement, dans l'ordre.
 const BLOCK_ICONS = [Network, Calculator, Store, Building];
+// Idem pour les trois blocs du pôle Fournisseurs & livraison.
+const APPRO_ICONS = [Truck, Bike, Shuffle];
 
 // Précision avec laquelle une entrée désigne la page courante (0 = pas du
 // tout). La plus précise gagne : « /juridique?type=… » avant « /juridique ».
@@ -132,34 +138,49 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 // reste dans chaque page/action. `badges` (étape 54) : compteurs par href,
 // calculés côté serveur eux aussi. `dg` (étape 56) : menu suivant
 // l'arborescence de la direction générale. `development` (étape 61) : menu
-// suivant le référentiel d'activités du pôle développement.
+// suivant le référentiel d'activités du pôle développement ; `appro`
+// (étape 62) : celui du pôle Fournisseurs & livraison.
 export function Sidebar({
   allowedHrefs,
   badges = {},
   dg = false,
   development = false,
+  appro = false,
 }: {
   allowedHrefs: string[];
   badges?: Record<string, number>;
   dg?: boolean;
   development?: boolean;
+  appro?: boolean;
 }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const allowed = new Set(allowedHrefs);
 
-  // Menu « à arborescence » : DG ou référentiel du développement.
-  const tree = dg || development;
-  const covered = dg ? DG_COVERED_HREFS : DEV_COVERED_HREFS;
+  // Menu « à arborescence » : DG ou référentiel d'un pôle.
+  const tree = dg || development || appro;
+  const covered = dg
+    ? DG_COVERED_HREFS
+    : appro
+      ? APPRO_COVERED_HREFS
+      : DEV_COVERED_HREFS;
+  // Page d'accueil du référentiel du pôle, affichée en tête de menu.
+  const hub = appro
+    ? "/appro"
+    : development
+      ? "/developpement/referentiel"
+      : null;
+  const pole = appro
+    ? { blocks: APPRO_REFERENTIAL, icons: APPRO_ICONS }
+    : development
+      ? { blocks: DEV_REFERENTIAL, icons: BLOCK_ICONS }
+      : null;
 
   const top = tree
     ? NAV_SECTIONS.flatMap((s) =>
         s.title === null
           ? s.items
-          : s.items.filter(
-              (item) =>
-                development && item.href === "/developpement/referentiel"
-            )
+          : s.items.filter((item) => item.href === hub)
       )
         .filter((item) => allowed.has(item.href))
         // « Tableau de bord » est le nom du premier groupe de l'arborescence.
@@ -174,10 +195,10 @@ export function Sidebar({
           icon: group.icon,
           sections: [{ title: null as string | null, items: group.items }],
         }))
-      : development
-        ? DEV_REFERENTIAL.map((block, i) => ({
+      : pole
+        ? pole.blocks.map((block, i) => ({
             title: block.title,
-            icon: BLOCK_ICONS[i],
+            icon: pole.icons[i],
             sections: block.sections.map((section) => ({
               title: section.title as string | null,
               items: section.tasks.map((t) => ({
@@ -270,7 +291,9 @@ export function Sidebar({
           <div className="text-xs text-sidebar-foreground/80">
             {dg
               ? "Direction générale"
-              : development
+              : appro
+                ? "Fournisseurs & livraison"
+                : development
                 ? "Pôle Développement"
                 : "Réseau de franchise"}
           </div>

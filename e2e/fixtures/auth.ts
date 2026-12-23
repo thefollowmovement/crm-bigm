@@ -9,6 +9,7 @@ export const ACCOUNTS = {
   communication: { email: "communication@bigm.fr", password: "Test1234!" },
   rh: { email: "rh@bigm.fr", password: "Test1234!" },
   developpement: { email: "developpement@bigm.fr", password: "Test1234!" },
+  appro: { email: "appro@bigm.fr", password: "Test1234!" },
   franchise: { email: "franchise@bigm.fr", password: "Test1234!" },
   salarie: { email: "salarie@bigm.fr", password: "Test1234!" },
   // Prestataire externe (étape 53) — rattaché à la structure 401ORAN du seed.

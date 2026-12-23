@@ -15,10 +15,12 @@ export function Field({
   name,
   ...props
 }: { label: string; name: string } & InputHTMLAttributes<HTMLInputElement>) {
+  // Un même champ répété sur la page reçoit son propre `id`.
+  const id = props.id ?? `f-${name}`;
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={`f-${name}`}>{label}</Label>
-      <Input id={`f-${name}`} name={name} {...props} />
+      <Label htmlFor={id}>{label}</Label>
+      <Input name={name} {...props} id={id} />
     </div>
   );
 }

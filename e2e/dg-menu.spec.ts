@@ -44,6 +44,12 @@ const TREE: Record<string, string[]> = {
     "Gestion de succursales",
     "Gestion de la relation",
   ],
+  // Référentiel du pôle Fournisseurs & livraison (étape 62).
+  "Fournisseurs & livraison": [
+    "Fournisseur DPS",
+    "Plateformes de livraison",
+    "Transverse",
+  ],
 };
 
 const nav = (page: Page) => page.getByRole("navigation");

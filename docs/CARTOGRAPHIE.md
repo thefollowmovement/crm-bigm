@@ -118,6 +118,20 @@ uniquement, jamais le siège ni les franchisés), `operation:read/write`. Le
 pôle Développement a aussi `foodcost:write`, `revenue:read`, `purchase:read`
 et `document:write`.
 
+### Pôle Fournisseurs & livraison (étape 62 — rôle APPRO)
+
+27 activités en 3 blocs, source unique `lib/appro-referential.ts`, hub `/appro`.
+
+| Bloc | Pages | Accès |
+| --- | --- | --- |
+| Fournisseur DPS | `/appro/{commandes,articles,depots,inventaires,ruptures,packaging,calendriers,suivi,statistiques}` | `supply:read/write` |
+| Plateformes de livraison | `/livraison/{contrats,restaurants,menus,incidents,performances,appli}`, `/operations` | `delivery:read/write` |
+| Transverse | `/echanges`, `/appro/reporting` | `exchange:read`, `supply:read` |
+
+Tables : `supply_orders(+lines)`, `inventory_rounds/counts/lines`, `stockouts`,
+`packaging_changes`, `supply_campaigns`, `follow_ups`, `stat_suppliers/sends`,
+`platform_agreements/incidents/stats`, `channel_listings`, `app_requests`.
+
 ### Site public — vitrine « 321 Chicken » (étape 45)
 | Page | Rôle(s) | Contenu |
 |---|---|---|
@@ -219,7 +233,7 @@ et `document:write`.
 | `/hq-18b8ba/coffre` | `vault:read` (admin+dir SEULS) | Secrets AES-256-GCM, révélation à l'unité auditée REVEAL. |
 | `/hq-18b8ba/audit` | `audit:read` | Journal d'audit complet (qui, quoi, avant/après). |
 
-## Rôles (10)
+## Rôles (11)
 
 ADMIN et DIRECTION : tout — sauf « se connecter en tant que »
 (`user:impersonate`) et la gestion des droits (`permission:manage`), réservés
@@ -245,7 +259,7 @@ du rôle de base) et l'**entité FRANCHISEUR** : `users.franchisorMember`
 (ADMIN inclus d'office) réserve les dossiers RH/congés/fichiers des salariés
 du siège Big M CIE (`employees.storeId` NULL).
 
-## Données (89 tables, par domaine)
+## Données (105 tables, par domaine)
 
 - **Socle** : users (franchisorMember, customRoleId, acctStructureId), sessions,
   franchisees, stores, storePlatforms, contracts, documents, documentVersions,

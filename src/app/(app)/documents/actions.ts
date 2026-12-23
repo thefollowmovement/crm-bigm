@@ -33,6 +33,7 @@ const roleSchema = z.enum([
   "ANIMATION",
   "COMMUNICATION",
   "DEVELOPPEMENT",
+  "APPRO",
   "FRANCHISE",
 ]);
 

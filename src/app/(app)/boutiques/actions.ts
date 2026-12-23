@@ -152,7 +152,7 @@ const platformsSchema = z.object({
   storeId: z.string().uuid(),
   platforms: z.array(
     z.object({
-      platform: z.enum(["UBER_EATS", "DELIVEROO", "JUST_EAT", "AUTRE"]),
+      platform: z.enum(["UBER_EATS", "DELIVEROO", "JUST_EAT", "APPLI_BIG_M", "AUTRE"]),
       label: z.string().nullable(),
       accountRef: z.string().nullable(),
       isActive: z.boolean(),

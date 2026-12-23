@@ -284,6 +284,11 @@ export async function canDownloadFile(
       if (!can(user, "legal:read")) return deny;
       return { allowed: true, audit: true };
     }
+    case "PLATFORM_AGREEMENT": {
+      // Contrats Uber Eats / Deliveroo (étape 62) : consultation journalisée.
+      if (!can(user, "delivery:read")) return deny;
+      return { allowed: true, audit: true };
+    }
     case "SUPPLIER_INCIDENT": {
       if (!can(user, "supplier:read")) return deny;
       return { allowed: true, audit: false };

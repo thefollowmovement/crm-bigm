@@ -18,7 +18,12 @@ import type { ActionState } from "@/lib/actions/safe-action";
 
 import { setPlatformsAction } from "../actions";
 
-type PlatformValue = "UBER_EATS" | "DELIVEROO" | "JUST_EAT" | "AUTRE";
+type PlatformValue =
+  | "UBER_EATS"
+  | "DELIVEROO"
+  | "JUST_EAT"
+  | "APPLI_BIG_M"
+  | "AUTRE";
 
 type Row = {
   platform: PlatformValue;
@@ -27,7 +32,13 @@ type Row = {
   isActive: boolean;
 };
 
-const ALL_PLATFORMS: PlatformValue[] = ["UBER_EATS", "DELIVEROO", "JUST_EAT", "AUTRE"];
+const ALL_PLATFORMS: PlatformValue[] = [
+  "UBER_EATS",
+  "DELIVEROO",
+  "JUST_EAT",
+  "APPLI_BIG_M",
+  "AUTRE",
+];
 
 export function PlatformsEditor({
   storeId,

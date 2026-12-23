@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { APPRO_REFERENTIAL } from "@/lib/appro-referential";
 import { DEV_REFERENTIAL } from "@/lib/dev-referential";
 
 // Menu du pôle DG (étape 56) : reproduit l'arborescence transmise par la
@@ -237,6 +238,16 @@ export const DG_NAV_GROUPS: DgNavGroup[] = [
       permission: "development:read",
     })),
   },
+  {
+    // Référentiel du pôle Fournisseurs & livraison (étape 62).
+    title: "Fournisseurs & livraison",
+    icon: Truck,
+    items: APPRO_REFERENTIAL.map((block, i) => ({
+      href: `/appro?bloc=${i + 1}`,
+      label: block.title,
+      permission: "supply:read",
+    })),
+  },
 ];
 
 // Entrées du menu général déjà couvertes par l'arborescence : elles ne sont
@@ -256,4 +267,5 @@ export const DG_COVERED_HREFS = new Set([
   "/fournisseurs/incidents",
   "/outils/pos-kds",
   "/developpement/referentiel",
+  "/appro",
 ]);

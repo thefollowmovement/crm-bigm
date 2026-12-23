@@ -62,7 +62,7 @@ async function upsertUser(input: {
   firstName: string;
   lastName: string;
   role: Role;
-  pole?: "DIRECTION" | "COMPTABILITE" | "RH" | "ANIMATION" | "COMMUNICATION" | "DEVELOPPEMENT";
+  pole?: "DIRECTION" | "COMPTABILITE" | "RH" | "ANIMATION" | "COMMUNICATION" | "DEVELOPPEMENT" | "APPRO";
   franchiseeId?: string;
   franchisorMember?: boolean;
   acctStructureId?: string;
@@ -163,6 +163,15 @@ async function main() {
     lastName: "Développement",
     role: "DEVELOPPEMENT",
     pole: "DEVELOPPEMENT",
+  });
+
+  await upsertUser({
+    email: "appro@bigm.fr",
+    password: demoPassword,
+    firstName: "Rayan",
+    lastName: "Appro",
+    role: "APPRO",
+    pole: "APPRO",
   });
 
   // Compte « bac à sable » du parcours Mon compte (e2e) : son e-mail et son

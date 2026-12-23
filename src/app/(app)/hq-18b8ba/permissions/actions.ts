@@ -22,6 +22,7 @@ const overrideSchema = z.object({
     "ANIMATION",
     "COMMUNICATION",
     "DEVELOPPEMENT",
+    "APPRO",
     "FRANCHISE",
     "SALARIE",
   ]),
@@ -89,6 +90,7 @@ const baseRoleSchema = z.enum([
   "ANIMATION",
   "COMMUNICATION",
   "DEVELOPPEMENT",
+  "APPRO",
   "FRANCHISE",
   "SALARIE",
 ]);

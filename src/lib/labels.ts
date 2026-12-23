@@ -11,6 +11,7 @@ export const ROLE_LABELS: Record<string, string> = {
   FRANCHISE: "Franchisé",
   SALARIE: "Salarié",
   PRESTATAIRE: "Prestataire externe",
+  APPRO: "Fournisseurs & livraison",
 };
 
 export const POLE_LABELS: Record<string, string> = {
@@ -20,6 +21,7 @@ export const POLE_LABELS: Record<string, string> = {
   ANIMATION: "Animation réseau",
   COMMUNICATION: "Communication",
   DEVELOPPEMENT: "Développement",
+  APPRO: "Fournisseurs & livraison",
 };
 
 export const STORE_TYPE_LABELS: Record<string, string> = {
@@ -38,6 +40,7 @@ export const PLATFORM_LABELS: Record<string, string> = {
   UBER_EATS: "Uber Eats",
   DELIVEROO: "Deliveroo",
   JUST_EAT: "Just Eat",
+  APPLI_BIG_M: "Appli Big M",
   AUTRE: "Autre",
 };
 
@@ -375,6 +378,10 @@ export const PERMISSION_LABELS: Record<string, string> = {
   "branch:team": "Succursales — équipes (salaires, disciplinaire)",
   "operation:read": "Promotions & lancements — consulter",
   "operation:write": "Promotions & lancements — gérer",
+  "supply:read": "Fournisseur DPS — consulter",
+  "supply:write": "Fournisseur DPS — gérer",
+  "delivery:read": "Plateformes de livraison — consulter",
+  "delivery:write": "Plateformes de livraison — gérer",
 };
 
 export const AUDIT_ACTION_LABELS: Record<string, string> = {
@@ -604,4 +611,96 @@ export const DISCIPLINARY_TYPE_LABELS: Record<string, string> = {
   MISE_A_PIED: "Mise à pied",
   LICENCIEMENT: "Licenciement",
   AUTRE: "Autre",
+};
+
+// ── Pôle Fournisseurs & livraison (étape 62) ─────────────────────
+
+export const SUPPLY_CATEGORY_LABELS: Record<string, string> = {
+  ALIMENTAIRE: "Alimentaire",
+  SAUCE: "Sauces",
+  EMBALLAGE: "Emballages",
+  JOUET: "Jouets",
+  MERCH: "Concept store",
+  AUTRE: "Autre",
+};
+
+export const SUPPLY_ORDER_KIND_LABELS: Record<string, string> = {
+  COMMANDE: "Commande à DPS",
+  DISPATCH: "Dispatch vers un dépôt",
+};
+
+export const SUPPLY_ORDER_STATUS_LABELS: Record<string, string> = {
+  COMMANDEE: "Commandée",
+  CONFIRMEE: "Confirmée",
+  EXPEDIEE: "Expédiée",
+  LIVREE: "Livrée",
+  ANNULEE: "Annulée",
+};
+
+export const PACKAGING_STATUS_LABELS: Record<string, string> = {
+  IDEE: "Idée",
+  EN_TEST: "En test",
+  VALIDE: "Validé",
+  DEPLOYE: "Déployé",
+  ABANDONNE: "Abandonné",
+};
+
+export const CAMPAIGN_TYPE_LABELS: Record<string, string> = {
+  JOUETS: "Jouets menu enfants",
+  MERCH: "Concept store",
+};
+
+export const CAMPAIGN_STATUS_LABELS: Record<string, string> = {
+  A_COMMANDER: "À commander",
+  COMMANDE: "Commandé",
+  CONDITIONNE: "Conditionné",
+  REPARTI: "Réparti",
+  TERMINE: "Terminé",
+};
+
+export const FOLLOW_UP_TYPE_LABELS: Record<string, string> = {
+  VISITE_CENTRALE: "Visite à la centrale",
+  REUNION_DPS: "Réunion DPS",
+  ECHANGE_DEPOT: "Échange avec un dépôt",
+  POINT_UBER_EATS: "Point Uber Eats",
+  POINT_SAVOUR: "Point Savour",
+  AUTRE: "Autre",
+};
+
+export const PLATFORM_STATUS_LABELS: Record<string, string> = {
+  EN_ATTENTE: "En attente",
+  ACTIF: "Actif",
+  SUSPENDU: "Suspendu",
+};
+
+export const AGREEMENT_STATUS_LABELS: Record<string, string> = {
+  NEGOCIATION: "En négociation",
+  ACTIF: "En vigueur",
+  TERMINE: "Terminé",
+};
+
+export const PLATFORM_INCIDENT_TYPE_LABELS: Record<string, string> = {
+  STORE_FERME: "Restaurant fermé",
+  MAUVAISE_NOTE: "Mauvaise note",
+  RECLAMATION: "Réclamation",
+  REMBOURSEMENT: "Remboursement",
+  AUTRE: "Autre",
+};
+
+export const APP_REQUEST_TYPE_LABELS: Record<string, string> = {
+  BUG: "Bug",
+  EVOLUTION: "Évolution",
+};
+
+export const APP_REQUEST_STATUS_LABELS: Record<string, string> = {
+  A_TRANSMETTRE: "À transmettre",
+  TRANSMIS: "Transmis au prestataire",
+  EN_COURS: "En cours",
+  LIVRE: "Livré",
+};
+
+export const APP_REQUEST_PRIORITY_LABELS: Record<string, string> = {
+  BASSE: "Basse",
+  NORMALE: "Normale",
+  HAUTE: "Haute",
 };

@@ -370,6 +370,21 @@ JOB_CANDIDATE/DISCIPLINARY auditées). Permissions `branch:operate`,
 `branch:team`, `operation:read/write`. Un formulaire en ligne utilise
 `ActionForm` (form-dialog.tsx), qui ne vide pas la saisie.
 
+**PÔLE FOURNISSEURS & LIVRAISON LIVRÉ (étape 62)** : rôle et pôle **APPRO**,
+27 activités, source unique `lib/appro-referential.ts` (menu du rôle, groupe
+pour ADMIN/DIRECTION, hub `/appro`). DPS (`/appro/*`,
+`services/supply.service.ts`, règles pures `lib/supply.ts`) : commandes et
+dispatch, mercuriale = table `ingredients` (référence, famille, remplacement),
+contacts dépôts + liens WhatsApp, inventaires (consommation = précédent +
+livré − dispatché − compté), ruptures, packaging, calendriers jouets/merch,
+comptes rendus, statistiques trimestrielles CSV (ventes produits), reporting.
+Plateformes (`/livraison/*`, `services/delivery.service.ts`,
+`lib/delivery.ts`) : contrats (PJ PLATFORM_AGREEMENT), statut par restaurant
+(`storePlatforms.status`, plateforme APPLI_BIG_M), cohérence des menus,
+incidents, performances hebdomadaires saisies ou importées en CSV (distinctes
+du CA comptable), demandes au prestataire de l'appli. Permissions
+`supply:read/write`, `delivery:read/write`.
+
 **Process par étape (non négociable)** : implémenter (nouvelle table = ajout
 dans `src/db/schema.ts` + `npm run db:generate`, jamais de SQL à la main) →
 `npm run gate` (ou `gate:full` si UI) vert → commit en français « Étape N : … »

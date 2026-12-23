@@ -26,6 +26,7 @@ const poleSchema = z.enum([
   "ANIMATION",
   "COMMUNICATION",
   "DEVELOPPEMENT",
+  "APPRO",
 ]);
 
 export const createProjectAction = safeFormAction(

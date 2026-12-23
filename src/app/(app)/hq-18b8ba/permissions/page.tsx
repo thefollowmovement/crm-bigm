@@ -29,6 +29,7 @@ const EDITABLE_ROLES: Role[] = [
   "ANIMATION",
   "COMMUNICATION",
   "DEVELOPPEMENT",
+  "APPRO",
   "FRANCHISE",
   "SALARIE",
 ];
