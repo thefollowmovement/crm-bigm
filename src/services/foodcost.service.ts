@@ -43,7 +43,7 @@ export async function listIngredients(
 
 export async function createIngredient(
   actor: SessionUser,
-  input: { name: string; unit: "KG" | "L" | "PIECE" }
+  input: { name: string; unit: "KG" | "L" | "PIECE" | "COLIS" }
 ) {
   assertCan(actor, "foodcost:write");
   const name = input.name.trim();
@@ -435,7 +435,7 @@ export type MenuBoardRow = {
     label: string;
     kind: "PRODUIT" | "INGREDIENT";
     quantity: string;
-    unit: "KG" | "L" | "PIECE" | null;
+    unit: "KG" | "L" | "PIECE" | "COLIS" | null;
   }[];
   costs: {
     depotId: string;

@@ -385,6 +385,14 @@ incidents, performances hebdomadaires saisies ou importées en CSV (distinctes
 du CA comptable), demandes au prestataire de l'appli. Permissions
 `supply:read/write`, `delivery:read/write`.
 
+**Étape 63 — mercuriale DPS** : import Excel/CSV (« Gamme, Code, Produit,
+Désignation DPS, Prix d'achat HT ») depuis `/achats/mercuriale` ou
+`/appro/articles` (`lib/import/mercuriale.ts`,
+`services/mercuriale-import.service.ts`, droits `supply:write` +
+`foodcost:write`). Prix sur chaque dépôt actif (aucun dépôt → « DPS Market »),
+unité `COLIS` ; réimport idempotent ; reconnaissance par nom puis par code
+unique ; un article existant dans une autre unité ne reçoit pas de prix.
+
 **Process par étape (non négociable)** : implémenter (nouvelle table = ajout
 dans `src/db/schema.ts` + `npm run db:generate`, jamais de SQL à la main) →
 `npm run gate` (ou `gate:full` si UI) vert → commit en français « Étape N : … »

@@ -84,7 +84,12 @@ export function QuantityInputs({
   articles: { id: string; name: string; unit: string }[];
   defaults?: Record<string, string>;
 }) {
-  const units: Record<string, string> = { KG: "kg", L: "L", PIECE: "pièce(s)" };
+  const units: Record<string, string> = {
+    KG: "kg",
+    L: "L",
+    PIECE: "pièce(s)",
+    COLIS: "colis",
+  };
   return (
     <fieldset className="space-y-1.5">
       <legend className="text-sm font-medium">Quantités</legend>

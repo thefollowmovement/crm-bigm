@@ -185,6 +185,8 @@ export async function decideDelisting(
 export type MercurialeLine = {
   ingredientId: string;
   ingredient: string;
+  reference: string | null;
+  range: string | null;
   unit: string;
   depotId: string;
   depot: string;
@@ -205,6 +207,8 @@ export async function getMercuriale(
     .select({
       ingredientId: ingredients.id,
       ingredient: ingredients.name,
+      reference: ingredients.reference,
+      range: ingredients.range,
       unit: ingredients.unit,
       depotId: depots.id,
       depot: depots.name,

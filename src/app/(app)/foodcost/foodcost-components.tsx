@@ -58,6 +58,7 @@ export const UNIT_LABELS: Record<string, string> = {
   KG: "kg (saisie en g)",
   L: "l (saisie en ml)",
   PIECE: "pièce",
+  COLIS: "colis",
 };
 
 export function IngredientDialog() {
@@ -333,7 +334,7 @@ export function RecipeItemForm({
       <div className="space-y-1.5">
         <Label htmlFor={`qty-${recipeId}`}>
           Quantité{" "}
-          {unit === "KG" ? "(g)" : unit === "L" ? "(ml)" : unit === "PIECE" ? "(pièces)" : ""}
+          {unit === "KG" ? "(g)" : unit === "L" ? "(ml)" : unit === "PIECE" ? "(pièces)" : unit === "COLIS" ? "(colis)" : ""}
         </Label>
         <Input
           id={`qty-${recipeId}`}
@@ -341,7 +342,7 @@ export function RecipeItemForm({
           required
           inputMode="decimal"
           className="w-28"
-          placeholder={unit === "PIECE" ? "1" : "150"}
+          placeholder={unit === "PIECE" || unit === "COLIS" ? "1" : "150"}
           data-testid="item-quantity"
         />
       </div>
@@ -438,7 +439,9 @@ export function MenuItemForm({
         ? "(g)"
         : selectedIngredient.unit === "L"
           ? "(ml)"
-          : "(pièces)"
+          : selectedIngredient.unit === "COLIS"
+            ? "(colis)"
+            : "(pièces)"
       : "";
 
   return (

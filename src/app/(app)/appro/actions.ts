@@ -8,9 +8,13 @@ import {
   optionalDate,
   optionalText,
   requiredDate,
+  requiredFile,
 } from "@/lib/actions/fields";
 import { safeFormAction } from "@/lib/actions/safe-action";
+import { parseMercuriale } from "@/lib/import/mercuriale";
+import { readTabularFile } from "@/lib/import/tabular";
 import { setIngredientPrice } from "@/services/foodcost.service";
+import { importMercuriale } from "@/services/mercuriale-import.service";
 import { createDepot } from "@/services/purchases.service";
 import * as supply from "@/services/supply.service";
 
@@ -118,7 +122,7 @@ export const createArticleAction = safeFormAction(
     permission: "supply:write",
     schema: z.object({
       name: required("Nom requis"),
-      unit: z.enum(["KG", "L", "PIECE"]),
+      unit: z.enum(["KG", "L", "PIECE", "COLIS"]),
       category,
       reference: optionalText,
     }),
@@ -427,3 +431,40 @@ export const markStatsSentAction = safeFormAction(
   }
 );
 
+
+export const importMercurialeAction = safeFormAction(
+  {
+    permission: "supply:write",
+    schema: z.object({
+      file: requiredFile,
+      depotId: z.union([z.literal("TOUS"), id]),
+      effectiveDate: requiredDate,
+    }),
+    prepare: formValues,
+  },
+  async ({ file, depotId, effectiveDate }, actor) => {
+    const sheet = readTabularFile(Buffer.from(await file.arrayBuffer()), file.name);
+    if ("error" in sheet) throw new Error(sheet.error);
+    const parsed = parseMercuriale(sheet.rows);
+    if (parsed.articles.length === 0) {
+      throw new Error(parsed.errors[0] ?? "Aucun article dans le fichier.");
+    }
+    const report = await importMercuriale(actor, {
+      articles: parsed.articles,
+      depotId: depotId === "TOUS" ? null : depotId,
+      effectiveDate,
+    });
+    revalidatePath("/achats/mercuriale");
+    revalidatePath("/foodcost");
+    const warnings = [...parsed.errors, ...report.warnings];
+    return done(
+      [
+        `${parsed.articles.length} articles lus : ${report.created} créé(s), ${report.updated} mis à jour, ${report.prices} prix enregistré(s) sur ${report.depots} dépôt(s).`,
+        report.withoutPrice > 0 ? `${report.withoutPrice} sans prix.` : "",
+        warnings.slice(0, 3).join(" "),
+      ]
+        .filter(Boolean)
+        .join(" ")
+    );
+  }
+);

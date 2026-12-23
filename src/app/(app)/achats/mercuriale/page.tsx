@@ -4,7 +4,9 @@ import { requireUser } from "@/lib/auth/current-user";
 import { can } from "@/lib/authz/permissions";
 import { formatDateFr } from "@/lib/dates";
 import { getMercuriale } from "@/services/suppliers.service";
+import { listSupplyDepots } from "@/services/supply.service";
 import { AccessDenied } from "@/components/access-denied";
+import { MercurialeImport } from "@/components/mercuriale-import";
 import { PageHeader, ViewTabs } from "@/components/view-tabs";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -18,19 +20,34 @@ import {
 
 export const metadata: Metadata = { title: "DPS Market et mercuriale" };
 
-const UNIT_LABELS: Record<string, string> = { KG: "kg", L: "L", PIECE: "pièce" };
+const UNIT_LABELS: Record<string, string> = {
+  KG: "kg",
+  L: "L",
+  PIECE: "pièce",
+  COLIS: "colis",
+};
+
+// "7.6900" → "7,69" (les tarifs gardent jusqu'à 4 décimales).
+const price = (value: string) =>
+  value.replace(/(\.\d\d)00$/, "$1").replace(".", ",");
 
 export default async function MercurialePage() {
   const user = await requireUser();
   if (!can(user, "foodcost:read")) return <AccessDenied />;
-  const lines = await getMercuriale(user);
+  const canImport = can(user, "supply:write") && can(user, "foodcost:write");
+  const [lines, depots] = await Promise.all([
+    getMercuriale(user),
+    canImport ? listSupplyDepots(user) : [],
+  ]);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="DPS Market et mercuriale"
-        description="Tarifs en vigueur par dépôt, avec l'évolution depuis le tarif précédent. Les tarifs se saisissent dans Food Cost."
-      />
+        description="Tarifs en vigueur par dépôt, avec l'évolution depuis le tarif précédent."
+      >
+        {canImport ? <MercurialeImport depots={depots} /> : null}
+      </PageHeader>
       <ViewTabs
         active="mercuriale"
         tabs={[
@@ -63,15 +80,18 @@ export default async function MercurialePage() {
             ) : (
               lines.map((line) => (
                 <TableRow key={`${line.ingredientId}:${line.depotId}`}>
-                  <TableCell className="font-medium">{line.ingredient}</TableCell>
+                  <TableCell className="font-medium">
+                    {line.ingredient}
+                    <span className="block text-xs font-normal text-muted-foreground">
+                      {[line.reference, line.range].filter(Boolean).join(" · ")}
+                    </span>
+                  </TableCell>
                   <TableCell className="text-muted-foreground">{line.depot}</TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {line.price.replace(".", ",")} € / {UNIT_LABELS[line.unit]}
+                    {price(line.price)} € / {UNIT_LABELS[line.unit]}
                   </TableCell>
                   <TableCell className="text-right tabular-nums text-muted-foreground">
-                    {line.previousPrice
-                      ? `${line.previousPrice.replace(".", ",")} €`
-                      : "—"}
+                    {line.previousPrice ? `${price(line.previousPrice)} €` : "—"}
                   </TableCell>
                   <TableCell>
                     {line.changePct === null || line.changePct === 0 ? (

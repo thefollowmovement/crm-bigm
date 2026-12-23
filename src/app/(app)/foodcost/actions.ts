@@ -44,7 +44,7 @@ export const createIngredientAction = safeFormAction(
     permission: "foodcost:write",
     schema: z.object({
       name: z.string().trim().min(1, "Nom requis"),
-      unit: z.enum(["KG", "L", "PIECE"]),
+      unit: z.enum(["KG", "L", "PIECE", "COLIS"]),
     }),
   },
   async (input, actor) => {

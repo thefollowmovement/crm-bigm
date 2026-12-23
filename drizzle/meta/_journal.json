@@ -253,6 +253,13 @@
       "when": 1798020751235,
       "tag": "0035_unique_richard_fisk",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798023177739,
+      "tag": "0036_yellow_robin_chapel",
+      "breakpoints": true
     }
   ]
 }

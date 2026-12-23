@@ -23,9 +23,11 @@ export function toTenThousandths(value: string): bigint {
 // base stocke en KG / L / PIECE. "150" g → "0.1500" kg.
 export function convertToBaseUnit(
   raw: string,
-  unit: "KG" | "L" | "PIECE"
+  unit: "KG" | "L" | "PIECE" | "COLIS"
 ): string {
-  if (unit === "PIECE") {
+  // Pièces et colis se saisissent tels quels (une fraction de colis est
+  // possible : 0,025 pour un pain d'un colis de 40).
+  if (unit === "PIECE" || unit === "COLIS") {
     if (!QTY_RE.test(raw)) throw new Error(`Quantité invalide : « ${raw} ».`);
     return formatTenThousandths(toTenThousandths(raw));
   }

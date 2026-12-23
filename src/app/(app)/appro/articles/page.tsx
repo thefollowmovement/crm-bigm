@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { AccessDenied } from "@/components/access-denied";
 import { ActionButton, FormDialog } from "@/components/form-dialog";
 import { Field, SelectField } from "@/components/form-fields";
+import { MercurialeImport } from "@/components/mercuriale-import";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
@@ -26,7 +27,7 @@ import { DataTable } from "../ui";
 
 export const metadata: Metadata = { title: "Articles de la mercuriale" };
 
-const UNITS = { PIECE: "Pièce", KG: "Kilo", L: "Litre" };
+const UNITS = { COLIS: "Colis", PIECE: "Pièce", KG: "Kilo", L: "Litre" };
 
 export default async function ArticlesPage() {
   const user = await requireUser();
@@ -52,6 +53,7 @@ export default async function ArticlesPage() {
             <Link href="/achats/mercuriale">Voir les tarifs en vigueur</Link>
           </Button>
         ) : null}
+        {canWrite && canPrice ? <MercurialeImport depots={depots} /> : null}
         {canWrite ? (
           <FormDialog
             action={createArticleAction}
@@ -82,7 +84,14 @@ export default async function ArticlesPage() {
       >
         {articles.map((article) => (
           <TableRow key={article.id}>
-            <TableCell className="font-medium">{article.name}</TableCell>
+            <TableCell className="font-medium">
+              {article.name}
+              {article.range ? (
+                <span className="block text-xs font-normal text-muted-foreground">
+                  {article.range}
+                </span>
+              ) : null}
+            </TableCell>
             <TableCell>{article.reference ?? "—"}</TableCell>
             <TableCell>{SUPPLY_CATEGORY_LABELS[article.category]}</TableCell>
             <TableCell>{UNITS[article.unit]}</TableCell>

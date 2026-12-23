@@ -1,0 +1,84 @@
+// Import de la mercuriale DPS (étape 63).
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+
+import { db, pool } from "@/lib/db/client";
+import { depots, ingredients } from "@/db/schema";
+import type { SessionUser } from "@/lib/auth/session";
+import { ForbiddenError } from "@/lib/authz/guards";
+import { parseMercuriale } from "@/lib/import/mercuriale";
+import { importMercuriale } from "@/services/mercuriale-import.service";
+import { resetDb } from "./setup/reset-db";
+import { createTestUser } from "../helpers/factories";
+
+let appro: SessionUser;
+
+async function session(role: "APPRO" | "FRANCHISE"): Promise<SessionUser> {
+  const u = await createTestUser({ role });
+  return {
+    id: u.id,
+    email: u.email,
+    firstName: u.firstName,
+    lastName: u.lastName,
+    role: u.role,
+    pole: u.pole,
+    franchiseeId: u.franchiseeId,
+  };
+}
+
+const file = (rows: string[][]) =>
+  parseMercuriale([["Gamme", "Code", "Produit", "Prix HT"], ...rows]).articles;
+
+beforeEach(async () => {
+  await resetDb();
+  appro = await session("APPRO");
+});
+
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("import de la mercuriale", () => {
+  const rows = [
+    ["Sauces", "ART1", "Sauce burger", "3.99"],
+    ["Pains", "ART2", "Buns", "6.69"],
+    ["Pains", "ART3", "Sans prix", ""],
+  ];
+  const run = (input: string[][], effectiveDate: string, depotId: string | null = null) =>
+    importMercuriale(appro, { articles: file(input), depotId, effectiveDate });
+
+  it("crée le dépôt DPS Market, puis ne duplique rien au réimport", async () => {
+    const first = await run(rows, "2026-01-01");
+    expect(first).toMatchObject({ created: 3, prices: 2, withoutPrice: 1, depots: 1 });
+    expect(await db.query.depots.findMany()).toMatchObject([{ code: "DPS-MARKET" }]);
+
+    const again = await run(rows, "2026-02-01");
+    expect(again).toMatchObject({ created: 0, updated: 0, prices: 0 });
+
+    // Article renommé (même code) et nouveau tarif : historique conservé.
+    const changed = await run([["Pains", "ART2", "Buns brioche", "7.00"]], "2026-03-01");
+    expect(changed).toMatchObject({ created: 0, prices: 1 });
+    expect(await db.query.ingredients.findMany()).toHaveLength(3);
+    expect(await db.query.ingredientPrices.findMany()).toHaveLength(3);
+  });
+
+  it("met le prix sur chaque dépôt et ne touche pas un article au kilo", async () => {
+    await db.insert(depots).values([
+      { code: "D1", name: "D1" },
+      { code: "D2", name: "D2" },
+    ]);
+    await db.insert(ingredients).values({ name: "Buns", unit: "KG" });
+    const report = await run(rows, "2026-01-01");
+    expect(report).toMatchObject({ created: 2, prices: 2, depots: 2 });
+    expect(report.warnings[0]).toContain("autre unité");
+  });
+
+  it("est refusé sans les droits", async () => {
+    await expect(
+      importMercuriale(await session("FRANCHISE"), {
+        articles: file(rows),
+        depotId: null,
+        effectiveDate: "2026-01-01",
+      })
+    ).rejects.toThrow(ForbiddenError);
+  });
+});

@@ -1360,7 +1360,13 @@ export const trainingDocuments = pgTable(
 
 // Unité de base d'un ingrédient : l'UI saisit en g/ml et convertit, la base
 // stocke toujours en KG / L / PIECE (quantités numeric(12,4) string).
-export const ingredientUnitEnum = pgEnum("ingredient_unit", ["KG", "L", "PIECE"]);
+// COLIS (étape 63) : unité de vente DPS (colis, sachet, carton, bidon).
+export const ingredientUnitEnum = pgEnum("ingredient_unit", [
+  "KG",
+  "L",
+  "PIECE",
+  "COLIS",
+]);
 
 export const ingredients = pgTable(
   "ingredients",
@@ -1374,6 +1380,9 @@ export const ingredients = pgTable(
     reference: text("reference"),
     category: supplyCategoryEnum("category").notNull().default("ALIMENTAIRE"),
     replacedById: uuid("replaced_by_id"),
+    // Gamme et désignation DPS, telles qu'écrites dans la mercuriale (étape 63).
+    range: text("range"),
+    supplierLabel: text("supplier_label"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()

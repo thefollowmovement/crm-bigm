@@ -132,6 +132,9 @@ Tables : `supply_orders(+lines)`, `inventory_rounds/counts/lines`, `stockouts`,
 `packaging_changes`, `supply_campaigns`, `follow_ups`, `stat_suppliers/sends`,
 `platform_agreements/incidents/stats`, `channel_listings`, `app_requests`.
 
+Mercuriale DPS (étape 63) : bouton « Importer la mercuriale » sur
+`/achats/mercuriale` et `/appro/articles` (Excel/CSV, rejouable).
+
 ### Site public — vitrine « 321 Chicken » (étape 45)
 | Page | Rôle(s) | Contenu |
 |---|---|---|

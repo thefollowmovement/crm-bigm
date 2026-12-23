@@ -50,8 +50,9 @@ export const metadata: Metadata = { title: "Food Cost" };
 
 // Affiche une quantité stockée en unité de base : 0.1500 kg → "150 g".
 function formatQuantity(quantity: string, unit: string): string {
-  if (unit === "PIECE") {
-    return `${quantity.replace(/\.?0+$/, "").replace(".", ",")} pce`;
+  if (unit === "PIECE" || unit === "COLIS") {
+    const count = quantity.replace(/\.?0+$/, "").replace(".", ",");
+    return `${count} ${unit === "PIECE" ? "pce" : "colis"}`;
   }
   const grams = (Number(quantity) * 1000).toFixed(1).replace(/\.0$/, "");
   return unit === "KG" ? `${grams} g` : `${grams} ml`;
