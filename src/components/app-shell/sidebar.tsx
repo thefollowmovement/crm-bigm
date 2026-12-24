@@ -17,8 +17,10 @@ import {
 
 import { APPRO_COVERED_HREFS, APPRO_REFERENTIAL } from "@/lib/appro-referential";
 import { DEV_COVERED_HREFS, DEV_REFERENTIAL } from "@/lib/dev-referential";
+import type { SearchEntry } from "@/lib/search";
 import { cn } from "@/lib/utils";
 import { DG_COVERED_HREFS, DG_NAV_GROUPS } from "./dg-nav-config";
+import { MenuSearch } from "./menu-search";
 import { NAV_SECTIONS, type NavItem } from "./nav-config";
 
 type Params = { get(name: string): string | null };
@@ -273,6 +275,30 @@ export function Sidebar({
 
   const others = sections.flatMap((s) => s.items);
 
+  // Recherche : tout ce que le menu propose, plus les activités détaillées des
+  // pôles (la direction les retrouve même si son menu ne les liste pas).
+  const searchable: SearchEntry[] = [
+    ...top.map((item) => ({ ...item, hint: null, keywords: "" })),
+    ...groups.flatMap((g) =>
+      g.items.map((item) => ({ ...item, hint: g.title, keywords: "" }))
+    ),
+    ...sections.flatMap((s) =>
+      s.items.map((item) => ({ ...item, hint: s.title, keywords: "" }))
+    ),
+    ...[...APPRO_REFERENTIAL, ...DEV_REFERENTIAL].flatMap((block) =>
+      block.sections.flatMap((section) =>
+        section.tasks
+          .filter((task) => (tree ? allowed.has(task.href) : false))
+          .map((task) => ({
+            href: task.href,
+            label: task.label,
+            hint: block.title,
+            keywords: `${task.code} ${section.title} ${task.detail}`,
+          }))
+      )
+    ),
+  ];
+
   return (
     <aside
       className={cn(
@@ -299,7 +325,8 @@ export function Sidebar({
           </div>
         </div>
       </div>
-      {tree ? (
+      <MenuSearch entries={searchable}>
+        {tree ? (
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-6 pt-2">
           <div className="pb-3">{renderItems(top)}</div>
           {groups.map((group, i) => (
@@ -337,7 +364,8 @@ export function Sidebar({
         <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-6 pt-2">
           {renderSections()}
         </nav>
-      )}
+        )}
+      </MenuSearch>
     </aside>
   );
 }

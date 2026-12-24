@@ -401,6 +401,13 @@ nom ou la désignation DPS (`lib/import/pack.ts`) ou dans les colonnes
 « Contenu » (`setPackaging`, convertit les quantités saisies en fraction de
 colis). Commandes et inventaires restent en colis.
 
+**Étape 65 — recherche et fiche article** : champ « Rechercher un module »
+(Ctrl+K, `app-shell/menu-search.tsx`, `lib/search.ts`) ; tout `<Table>` de plus
+de 8 lignes reçoit une recherche à l'écran (`searchable={false}` pour une
+liste paginée ou déjà filtrable) ; bouton « Modifier » de la mercuriale =
+fiche complète `updateArticleSheet` (identité, unité, contenance, prix). Un
+réimport du fichier DPS reprend code, gamme, désignation et prix du fichier.
+
 **Process par étape (non négociable)** : implémenter (nouvelle table = ajout
 dans `src/db/schema.ts` + `npm run db:generate`, jamais de SQL à la main) →
 `npm run gate` (ou `gate:full` si UI) vert → commit en français « Étape N : … »

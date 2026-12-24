@@ -134,7 +134,9 @@ Tables : `supply_orders(+lines)`, `inventory_rounds/counts/lines`, `stockouts`,
 
 Mercuriale DPS (étape 63) : bouton « Importer la mercuriale » sur
 `/achats/mercuriale` et `/appro/articles` (Excel/CSV, rejouable).
-Contenance des colis et prix à l'unité (étape 64), bouton « Contenu ».
+Contenance des colis et prix à l'unité (étape 64), bouton « Modifier » (fiche complète).
+
+Recherche (étape 65) : module (menu, Ctrl+K) et contenu des listes.
 
 ### Site public — vitrine « 321 Chicken » (étape 45)
 | Page | Rôle(s) | Contenu |

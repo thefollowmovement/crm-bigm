@@ -31,8 +31,9 @@ export default async function AppLayout({
   const allowedHrefs = [
     ...NAV_SECTIONS.flatMap((s) => s.items),
     ...(dg ? DG_NAV_GROUPS.flatMap((g) => g.items) : []),
-    ...(development ? DEV_TASKS : []),
-    ...(appro
+    // La direction ne les voit pas toutes au menu, mais peut les chercher.
+    ...(development || dg ? DEV_TASKS : []),
+    ...(appro || dg
       ? [{ href: "/appro", permission: "supply:read" }, ...APPRO_TASKS]
       : []),
   ]

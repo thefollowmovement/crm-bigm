@@ -29,9 +29,18 @@ test("le fichier DPS ajoute les articles, leurs prix et leur contenance", async 
   await expect(row).toContainText("colis de 0,9 L");
   await expect(row).toContainText("4,2111 € / L");
 
-  await row.getByRole("button", { name: "Contenu" }).click();
+  // Fiche complète : contenance, désignation et prix en une fois.
+  await row.getByRole("button", { name: "Modifier" }).click();
   await dialog.getByLabel("Quantité par colis").fill("1");
+  await dialog.getByLabel("Gamme").fill("Sauces E2E");
   await dialog.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(row).toContainText("3,79 € / L");
+  await expect(row).toContainText("Sauces E2E");
+
+  await row.getByRole("button", { name: "Modifier" }).click();
+  await dialog.getByLabel("Nouveau prix (€)").fill("4,5");
+  await dialog.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(row).toContainText("4,50 € / colis");
 });

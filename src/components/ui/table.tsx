@@ -1,9 +1,14 @@
 import * as React from "react";
 
+import { TableSearch } from "@/components/ui/table-search";
 import { cn } from "@/lib/utils";
 
-const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
-  ({ className, ...props }, ref) => (
+// `searchable={false}` : liste paginée ou déjà dotée de sa recherche.
+const Table = React.forwardRef<
+  HTMLTableElement,
+  React.HTMLAttributes<HTMLTableElement> & { searchable?: boolean }
+>(({ className, searchable = true, ...props }, ref) => {
+  const table = (
     <div className="relative w-full overflow-x-auto">
       <table
         ref={ref}
@@ -11,8 +16,9 @@ const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableE
         {...props}
       />
     </div>
-  )
-);
+  );
+  return searchable ? <TableSearch>{table}</TableSearch> : table;
+});
 Table.displayName = "Table";
 
 const TableHeader = React.forwardRef<

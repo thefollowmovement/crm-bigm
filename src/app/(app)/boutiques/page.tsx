@@ -81,7 +81,7 @@ export default async function BoutiquesPage({
       <StoreListFilters current={{ q: search, type, statut: status }} />
 
       <div className="rounded-xl border bg-card">
-        <Table>
+        <Table searchable={false}>
           <TableHeader>
             <TableRow>
               <TableHead className="w-20">Photo</TableHead>

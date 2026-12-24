@@ -300,7 +300,7 @@ export default async function FacturesComptaPage({
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <Table data-testid="invoices-table">
+          <Table data-testid="invoices-table" searchable={false}>
             <TableHeader>
               <TableRow>
                 <TableHead>N° pièce</TableHead>

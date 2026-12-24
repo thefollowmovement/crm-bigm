@@ -13,10 +13,6 @@ import {
 import { safeFormAction } from "@/lib/actions/safe-action";
 import { parseMercuriale } from "@/lib/import/mercuriale";
 import { readTabularFile } from "@/lib/import/tabular";
-import {
-  setIngredientPrice,
-  setPackaging,
-} from "@/services/foodcost.service";
 import { importMercuriale } from "@/services/mercuriale-import.service";
 import { createDepot } from "@/services/purchases.service";
 import * as supply from "@/services/supply.service";
@@ -142,15 +138,47 @@ export const createArticleAction = safeFormAction(
   }
 );
 
-export const updateArticleAction = safeFormAction(
+export const saveArticleAction = safeFormAction(
   {
     permission: "supply:write",
-    schema: z.object({ articleId: id, reference: optionalText, category }),
+    schema: z.object({
+      articleId: id,
+      name: required("Nom requis"),
+      reference: optionalText,
+      range: optionalText,
+      supplierLabel: optionalText,
+      category,
+      unit: z.enum(["KG", "L", "PIECE", "COLIS"]),
+      packQuantity: packQuantity.nullable(),
+      packUnit: z.enum(["PIECE", "KG", "L"]),
+      price: unitPrice.nullable(),
+      depotId: z.union([z.literal("TOUS"), id]),
+      effectiveDate: requiredDate,
+    }),
     prepare: formValues,
   },
-  async ({ articleId, ...patch }, actor) => {
-    await supply.updateArticle(actor, articleId, patch);
-    return done("Article mis à jour.");
+  async (input, actor) => {
+    await supply.updateArticleSheet(actor, input.articleId, {
+      name: input.name,
+      reference: input.reference,
+      range: input.range,
+      supplierLabel: input.supplierLabel,
+      category: input.category,
+      unit: input.unit,
+      pack: input.packQuantity
+        ? { quantity: input.packQuantity, unit: input.packUnit }
+        : null,
+      price: input.price
+        ? {
+            amount: input.price,
+            depotId: input.depotId === "TOUS" ? null : input.depotId,
+            effectiveDate: input.effectiveDate,
+          }
+        : null,
+    });
+    revalidatePath("/achats/mercuriale");
+    revalidatePath("/foodcost");
+    return done("Article enregistré.");
   }
 );
 
@@ -175,23 +203,6 @@ export const replaceArticleAction = safeFormAction(
   async (input, actor) => {
     await supply.replaceArticle(actor, input.articleId, input.replacementId);
     return done("Article remplacé.");
-  }
-);
-
-export const setPriceAction = safeFormAction(
-  {
-    permission: "foodcost:write",
-    schema: z.object({
-      ingredientId: id,
-      depotId: id,
-      pricePerUnit: unitPrice,
-      effectiveDate: requiredDate,
-    }),
-    prepare: formValues,
-  },
-  async (input, actor) => {
-    await setIngredientPrice(actor, input);
-    return done("Tarif enregistré.");
   }
 );
 
@@ -481,29 +492,5 @@ export const importMercurialeAction = safeFormAction(
         .filter(Boolean)
         .join(" ")
     );
-  }
-);
-
-export const setPackAction = safeFormAction(
-  {
-    permission: "foodcost:write",
-    schema: z.object({
-      articleId: id,
-      packQuantity: packQuantity.nullable(),
-      packUnit: z.enum(["PIECE", "KG", "L"]),
-    }),
-    prepare: formValues,
-  },
-  async (input, actor) => {
-    await setPackaging(
-      actor,
-      input.articleId,
-      input.packQuantity
-        ? { quantity: input.packQuantity, unit: input.packUnit }
-        : null
-    );
-    revalidatePath("/achats/mercuriale");
-    revalidatePath("/foodcost");
-    return done("Quantité par colis enregistrée.");
   }
 );

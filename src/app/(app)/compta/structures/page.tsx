@@ -212,7 +212,7 @@ export default async function StructuresPage({
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <Table data-testid="structures-table">
+          <Table data-testid="structures-table" searchable={false}>
             <TableHeader>
               <TableRow>
                 <TableHead>Code</TableHead>

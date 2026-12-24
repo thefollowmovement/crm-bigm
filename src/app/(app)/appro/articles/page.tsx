@@ -5,8 +5,8 @@ import { Plus } from "lucide-react";
 import { AccessDenied } from "@/components/access-denied";
 import { ActionButton, FormDialog } from "@/components/form-dialog";
 import { Field, SelectField } from "@/components/form-fields";
+import { ArticleDialog } from "@/components/article-dialog";
 import { MercurialeImport } from "@/components/mercuriale-import";
-import { PackDialog } from "@/components/pack-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
@@ -20,9 +20,7 @@ import { listArticles, listSupplyDepots } from "@/services/supply.service";
 import {
   createArticleAction,
   replaceArticleAction,
-  setPriceAction,
   toggleArticleAction,
-  updateArticleAction,
 } from "../actions";
 import { DataTable } from "../ui";
 
@@ -124,60 +122,15 @@ export default async function ArticlesPage() {
             </TableCell>
             <TableCell>
               <div className="flex flex-wrap justify-end gap-1.5">
-                {canPrice && article.isActive && depots.length > 0 ? (
-                  <FormDialog
-                    action={setPriceAction}
-                    trigger="Prix"
-                    title={`Nouveau prix — ${article.name}`}
-                    hidden={{ ingredientId: article.id }}
-                    variant="outline"
-                    size="sm"
-                  >
-                    <SelectField
-                      label="Dépôt"
-                      name="depotId"
-                      options={depots.map((d) => ({ value: d.id, label: d.name }))}
-                    />
-                    <Field
-                      label="Prix par unité (€)"
-                      name="pricePerUnit"
-                      inputMode="decimal"
-                      required
-                    />
-                    <Field
-                      label="Applicable à partir du"
-                      name="effectiveDate"
-                      type="date"
-                      required
-                      defaultValue={todayParis()}
-                    />
-                  </FormDialog>
-                ) : null}
-                {canPrice && article.unit === "COLIS" ? (
-                  <PackDialog article={article} />
+                {canWrite && canPrice ? (
+                  <ArticleDialog
+                    article={article}
+                    depots={depots.map((d) => ({ id: d.id, name: d.name }))}
+                    today={todayParis()}
+                  />
                 ) : null}
                 {canWrite ? (
                   <>
-                    <FormDialog
-                      action={updateArticleAction}
-                      trigger="Modifier"
-                      title={article.name}
-                      hidden={{ articleId: article.id }}
-                      variant="outline"
-                      size="sm"
-                    >
-                      <Field
-                        label="Référence DPS"
-                        name="reference"
-                        defaultValue={article.reference ?? ""}
-                      />
-                      <SelectField
-                        label="Famille"
-                        name="category"
-                        options={SUPPLY_CATEGORY_LABELS}
-                        defaultValue={article.category}
-                      />
-                    </FormDialog>
                     {article.isActive ? (
                       <FormDialog
                         action={replaceArticleAction}

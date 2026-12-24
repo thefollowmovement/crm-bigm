@@ -13,6 +13,7 @@ import {
   setPackaging,
 } from "@/services/foodcost.service";
 import { importMercuriale } from "@/services/mercuriale-import.service";
+import { updateArticleSheet } from "@/services/supply.service";
 import { resetDb } from "./setup/reset-db";
 import { createTestUser } from "../helpers/factories";
 
@@ -96,6 +97,43 @@ describe("import de la mercuriale", () => {
     // Un réimport ne remplace pas la saisie par ce qu'il lit dans le nom.
     await run([["Pains", "ART2", "Buns PAR 30 PCS", "6.69"]], "2026-02-01");
     expect((await db.query.ingredients.findMany())[0].packQuantity).toBe("40.0000");
+  });
+
+  it("modifie la fiche complète et protège les recettes", async () => {
+    await run(rows, "2026-01-01");
+    const buns = (await db.query.ingredients.findMany()).find((a) => a.name === "Buns")!;
+    const sheet = {
+      name: "Buns brioche",
+      reference: "ART2",
+      range: "Pains",
+      supplierLabel: "BUNS DPS",
+      category: "ALIMENTAIRE" as const,
+      unit: "COLIS" as const,
+      pack: { quantity: "40", unit: "PIECE" as const },
+      price: { amount: "7.20", depotId: null, effectiveDate: "2026-02-01" },
+    };
+    await updateArticleSheet(appro, buns.id, sheet);
+    const [depot] = await db.query.depots.findMany();
+    expect((await getApplicablePrices(appro, "2026-02-02")).get(depot.id)?.get(buns.id)).toBe(
+      "0.1800"
+    );
+
+    await expect(
+      updateArticleSheet(appro, buns.id, { ...sheet, name: "SAUCE BURGER" })
+    ).rejects.toThrow("existe déjà");
+    // Changer l'unité d'achat sans nouveau prix fausserait les coûts.
+    await expect(
+      updateArticleSheet(appro, buns.id, { ...sheet, unit: "KG", price: null })
+    ).rejects.toThrow("nouveau prix");
+
+    const menu = await createMenu(appro, { name: "Menu", salePriceHT: null });
+    await setMenuItem(appro, menu.id, { ingredientId: buns.id, rawQuantity: "1" });
+    await expect(
+      updateArticleSheet(appro, buns.id, { ...sheet, pack: null })
+    ).rejects.toThrow("recettes");
+    expect(
+      (await db.query.ingredients.findMany()).find((a) => a.id === buns.id)
+    ).toMatchObject({ name: "Buns brioche", packUnit: "PIECE" });
   });
 
   it("est refusé sans les droits", async () => {

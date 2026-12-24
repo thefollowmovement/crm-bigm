@@ -1,18 +1,21 @@
 import "server-only";
 
-import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db/client";
 import {
   depots,
   followUps,
+  ingredientPrices,
   ingredients,
   inventoryCounts,
   inventoryLines,
   inventoryRounds,
+  menuItems,
   packagingChanges,
   productSales,
   products,
+  recipeItems,
   statSends,
   statSuppliers,
   stockouts,
@@ -24,12 +27,14 @@ import { auditedDelete, auditedInsert, auditedUpdate } from "@/lib/db/audited";
 import { assertCan } from "@/lib/authz/guards";
 import type { SessionUser } from "@/lib/auth/session";
 import { todayParis } from "@/lib/dates";
+import { costUnit, toTenThousandths } from "@/lib/foodcost";
 import {
   analyseStock,
   quarterRange,
   toMilli,
   type StockAnalysis,
 } from "@/lib/supply";
+import { setIngredientPrice, setPackaging } from "@/services/foodcost.service";
 
 // Pôle Fournisseurs (étape 62) : relation DPS, commandes, inventaires des
 // dépôts, ruptures, packaging, calendriers, comptes rendus et statistiques
@@ -637,4 +642,111 @@ export async function markStatsSent(
     sentOn: today,
     createdById: actor.id,
   });
+}
+
+// Fiche complète d'un article (étape 65) : identité, unité, contenance et, si
+// saisi, nouveau prix. Tout est vérifié avant la première écriture.
+export async function updateArticleSheet(
+  actor: SessionUser,
+  id: string,
+  input: {
+    name: string;
+    reference: string | null;
+    range: string | null;
+    supplierLabel: string | null;
+    category: SupplyCategory;
+    unit: Article["unit"];
+    pack: { quantity: string; unit: "PIECE" | "KG" | "L" } | null;
+    // depotId null = tous les dépôts actifs.
+    price: { amount: string; depotId: string | null; effectiveDate: string } | null;
+  }
+) {
+  assertCan(actor, "supply:write");
+  assertCan(actor, "foodcost:write");
+  const article = await db.query.ingredients.findFirst({
+    where: eq(ingredients.id, id),
+  });
+  if (!article) throw new Error("Article introuvable.");
+
+  const name = input.name.trim();
+  if (!name) throw new Error("Le nom de l'article est obligatoire.");
+  const others = await db.query.ingredients.findMany({
+    columns: { id: true, name: true },
+    where: ne(ingredients.id, id),
+  });
+  if (others.some((o) => o.name.toLowerCase() === name.toLowerCase())) {
+    throw new Error(`L'article « ${name} » existe déjà.`);
+  }
+
+  const pack = input.unit === "COLIS" ? input.pack : null;
+  if (pack && toTenThousandths(pack.quantity) <= BigInt(0)) {
+    throw new Error("La quantité par colis doit être positive.");
+  }
+  const unitChanged = input.unit !== article.unit;
+  const before = costUnit(article);
+  const after = pack?.unit ?? input.unit;
+  const [used, priced] = await Promise.all([
+    Promise.all([
+      db.$count(recipeItems, eq(recipeItems.ingredientId, id)),
+      db.$count(menuItems, eq(menuItems.ingredientId, id)),
+    ]).then(([a, b]) => a + b > 0),
+    db.$count(ingredientPrices, eq(ingredientPrices.ingredientId, id)),
+  ]);
+  // Seul changement sans risque pour les recettes : préciser la contenance
+  // d'un colis (les quantités sont alors converties).
+  const firstPack = !unitChanged && before === "COLIS" && pack !== null;
+  if (used && before !== after && !firstPack) {
+    throw new Error(
+      `« ${article.name} » est utilisé dans des recettes : retirez-le avant de changer son unité.`
+    );
+  }
+  if (unitChanged && priced > 0 && !(input.price && !input.price.depotId)) {
+    throw new Error(
+      "Vous changez l'unité d'achat : saisissez aussi le nouveau prix, pour tous les dépôts."
+    );
+  }
+
+  let targets: { id: string }[] = [];
+  if (input.price) {
+    targets = await db.query.depots.findMany({
+      where: input.price.depotId
+        ? eq(depots.id, input.price.depotId)
+        : eq(depots.isActive, true),
+    });
+    if (targets.length === 0) throw new Error("Aucun dépôt pour ce prix.");
+  }
+
+  const samePack =
+    (pack === null && article.packQuantity === null) ||
+    (pack !== null &&
+      article.packQuantity !== null &&
+      article.packUnit === pack.unit &&
+      toTenThousandths(article.packQuantity) === toTenThousandths(pack.quantity));
+  if (!unitChanged && !samePack) await setPackaging(actor, id, pack);
+
+  await auditedUpdate({ id: actor.id }, ingredients, id, {
+    name,
+    reference: input.reference,
+    range: input.range,
+    supplierLabel: input.supplierLabel,
+    category: input.category,
+    ...(unitChanged
+      ? {
+          unit: input.unit,
+          packQuantity: pack?.quantity ?? null,
+          packUnit: pack?.unit ?? null,
+        }
+      : {}),
+  });
+
+  if (input.price) {
+    for (const depot of targets) {
+      await setIngredientPrice(actor, {
+        ingredientId: id,
+        depotId: depot.id,
+        pricePerUnit: input.price.amount,
+        effectiveDate: input.price.effectiveDate,
+      });
+    }
+  }
 }

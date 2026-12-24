@@ -101,7 +101,7 @@ export default async function AuditPage({
       />
 
       <div className="rounded-xl border bg-card" data-testid="audit-table">
-        <Table>
+        <Table searchable={false}>
           <TableHeader>
             <TableRow>
               <TableHead className="w-40">Date</TableHead>
