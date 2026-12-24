@@ -43,4 +43,34 @@ test("le fichier DPS ajoute les articles, leurs prix et leur contenance", async 
   await dialog.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(row).toContainText("4,50 € / colis");
+
+  // Fiche produit : tarif, courbe et historique.
+  await row.getByRole("link", { name: /SAUCE IMPORT E2E/ }).click();
+  await expect(page.getByTestId("current-price").first()).toContainText("4,50 €");
+  await expect(page.getByTestId("price-chart")).toBeVisible();
+  await expect(page.getByTestId("price-history")).toContainText("4,50 €");
+
+  // Versions : l'import en a enregistré une, avec l'ancien prix.
+  await page.getByRole("link", { name: "Versions", exact: true }).click();
+  const imported = page
+    .getByTestId("versions-table")
+    .getByRole("row")
+    .filter({ hasText: "Import de mercuriale.csv" })
+    .filter({ hasNotText: "Avant" });
+  await imported.getByRole("link", { name: "Écarts" }).click();
+  await expect(
+    page.getByTestId("version-diff").getByRole("row", { name: /SAUCE IMPORT E2E/ }).first()
+  ).toContainText("4,50 €");
+
+  await page.getByRole("link", { name: "Versions", exact: true }).click();
+  const download = page.waitForEvent("download");
+  await imported.getByRole("link", { name: "Excel" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^mercuriale-version-\d+\.xlsx$/);
+
+  await imported.getByRole("button", { name: "Rétablir les prix" }).click();
+  await dialog.getByRole("button", { name: "Rétablir", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId("versions-table")).toContainText("Avant retour aux prix");
+  await page.getByRole("main").getByRole("link", { name: "Mercuriale", exact: true }).click();
+  await expect(row).toContainText("3,79 € / colis");
 });

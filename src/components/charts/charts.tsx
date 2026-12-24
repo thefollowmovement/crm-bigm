@@ -188,3 +188,56 @@ export function ComparisonBarChart({
     </div>
   );
 }
+
+// Évolution d'un tarif par dépôt : le prix vaut jusqu'au suivant (escalier).
+export function PriceHistoryChart({
+  data,
+  series,
+  height = 280,
+  testId,
+}: {
+  // Une ligne par date ; une clé « s0 », « s1 »… par série (montants string).
+  data: ({ label: string } & Record<string, string>)[];
+  series: string[];
+  height?: number;
+  testId?: string;
+}) {
+  const colors = [BRAND, MUTED, "var(--color-chart-2)", "var(--color-chart-4)"];
+  const points = data.map(({ label, ...values }) => ({
+    label,
+    ...Object.fromEntries(
+      Object.entries(values).map(([key, amount]) => [key, Number(amount)])
+    ),
+  }));
+  return (
+    <div data-testid={testId} style={{ width: "100%", height }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={points} margin={{ top: 8, right: 16, bottom: 0, left: 8 }}>
+          <CartesianGrid stroke={GRID} strokeDasharray="3 3" vertical={false} />
+          <XAxis dataKey="label" tick={AXIS_STYLE} tickMargin={8} minTickGap={24} />
+          <YAxis
+            tick={AXIS_STYLE}
+            tickFormatter={(v: number) => EUR_FULL.format(v)}
+            width={90}
+            domain={["auto", "auto"]}
+          />
+          <Tooltip formatter={(value) => formatTooltip(value as number)} />
+          {series.length > 1 ? <Legend /> : null}
+          {series.map((name, i) => (
+            <Line
+              key={name}
+              type="stepAfter"
+              dataKey={`s${i}`}
+              name={name}
+              stroke={colors[i % colors.length]}
+              strokeWidth={2.5}
+              strokeDasharray={i > 0 ? `${6 + i * 2} 4` : undefined}
+              connectNulls
+              dot={{ r: 3 }}
+            />
+          ))}
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}

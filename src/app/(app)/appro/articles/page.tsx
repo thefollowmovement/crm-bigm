@@ -95,7 +95,12 @@ export default async function ArticlesPage() {
         {articles.map((article) => (
           <TableRow key={article.id}>
             <TableCell className="font-medium">
-              {article.name}
+              <Link
+                href={`/achats/mercuriale/${article.id}`}
+                className="underline-offset-4 hover:underline"
+              >
+                {article.name}
+              </Link>
               {article.range ? (
                 <span className="block text-xs font-normal text-muted-foreground">
                   {article.range}

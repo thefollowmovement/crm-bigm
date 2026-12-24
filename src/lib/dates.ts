@@ -67,6 +67,15 @@ export function formatDateFr(iso: string | null | undefined): string {
   );
 }
 
+// Date et heure d'un instant, à l'heure de Paris.
+export function formatDateTimeFr(instant: Date): string {
+  return new Intl.DateTimeFormat("fr-FR", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "Europe/Paris",
+  }).format(instant);
+}
+
 // Premier jour ("YYYY-MM-01") du mois contenant la date.
 export function startOfMonthIso(iso: string): string {
   return `${iso.slice(0, 7)}-01`;

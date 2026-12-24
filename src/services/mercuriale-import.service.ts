@@ -6,11 +6,13 @@ import { and, desc, eq, lte } from "drizzle-orm";
 import { depots, ingredientPrices, ingredients } from "@/db/schema";
 import { assertCan } from "@/lib/authz/guards";
 import type { SessionUser } from "@/lib/auth/session";
+import { todayParis } from "@/lib/dates";
 import { db } from "@/lib/db/client";
 import { auditedInsert, auditedUpdate } from "@/lib/db/audited";
 import { toTenThousandths } from "@/lib/foodcost";
 import type { MercurialeArticle } from "@/lib/import/mercuriale";
 import { setPackaging } from "@/services/foodcost.service";
+import { createVersion } from "@/services/mercuriale.service";
 
 export type MercurialeReport = {
   created: number;
@@ -30,6 +32,7 @@ export async function importMercuriale(
     // null = tous les dépôts actifs.
     depotId: string | null;
     effectiveDate: string;
+    fileName?: string;
   }
 ): Promise<MercurialeReport> {
   assertCan(actor, "supply:write");
@@ -50,6 +53,10 @@ export async function importMercuriale(
       }),
     ];
   }
+
+  // Une version avant et après : on peut toujours revenir en arrière.
+  const source = input.fileName ? ` de ${input.fileName}` : "";
+  await createVersion(actor, `Avant l'import${source}`);
 
   const existing = await db.query.ingredients.findMany();
   const byName = new Map(existing.map((a) => [a.name.toLowerCase(), a]));
@@ -180,6 +187,13 @@ export async function importMercuriale(
       report.prices++;
     }
   }
+
+  const today = todayParis();
+  await createVersion(
+    actor,
+    `Import${source}`,
+    input.effectiveDate > today ? input.effectiveDate : today
+  );
 
   return report;
 }

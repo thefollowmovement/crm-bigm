@@ -136,6 +136,10 @@ Mercuriale DPS (étape 63) : bouton « Importer la mercuriale » sur
 `/achats/mercuriale` et `/appro/articles` (Excel/CSV, rejouable).
 Contenance des colis et prix à l'unité (étape 64), bouton « Modifier » (fiche complète).
 
+Fiche produit, versions et export Excel de la mercuriale (étape 66) :
+`/achats/mercuriale/[id]`, `/achats/mercuriale/versions`, table
+`mercuriale_versions`.
+
 Recherche (étape 65) : module (menu, Ctrl+K) et contenu des listes.
 
 ### Site public — vitrine « 321 Chicken » (étape 45)

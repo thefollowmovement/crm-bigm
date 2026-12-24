@@ -17,6 +17,8 @@ import { auditLogs } from "@/db/schema";
 // coffre-fort, exclu même chiffré des snapshots d'audit.
 // (`passwordEncrypted` : mot de passe SMTP chiffré, même règle que le coffre)
 const SENSITIVE_FIELDS = new Set(["passwordHash", "encrypted", "passwordEncrypted"]);
+// Photos volumineuses (versions de mercuriale) : la table elle-même fait foi.
+const BULKY_FIELDS = new Set(["snapshot"]);
 // Champs techniques exclus du diff (bruit)
 const NOISE_FIELDS = new Set(["updatedAt", "createdAt"]);
 
@@ -38,7 +40,7 @@ function serializeValue(value: unknown): unknown {
 function sanitizeSnapshot(row: AnyRow): AnyRow {
   const out: AnyRow = {};
   for (const [key, value] of Object.entries(row)) {
-    if (SENSITIVE_FIELDS.has(key)) continue;
+    if (SENSITIVE_FIELDS.has(key) || BULKY_FIELDS.has(key)) continue;
     out[key] = serializeValue(value);
   }
   return out;

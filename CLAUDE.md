@@ -408,6 +408,14 @@ liste paginée ou déjà filtrable) ; bouton « Modifier » de la mercuriale =
 fiche complète `updateArticleSheet` (identité, unité, contenance, prix). Un
 réimport du fichier DPS reprend code, gamme, désignation et prix du fichier.
 
+**Étape 66 — fiche produit et versions** : `/achats/mercuriale/[id]` (tarifs
+par dépôt, courbe et historique des prix, recettes liées) · export Excel
+`/api/achats/mercuriale-export[?version=]` (mêmes colonnes que l'import) ·
+`mercurialeVersions` (photo JSON complète, avant et après chaque import ou à la
+demande, jamais deux identiques ; colonne `snapshot` non recopiée dans
+l'audit) · écarts avec l'état actuel · « Rétablir les prix » applique les
+tarifs d'une version à partir d'aujourd'hui (`services/mercuriale.service.ts`).
+
 **Process par étape (non négociable)** : implémenter (nouvelle table = ajout
 dans `src/db/schema.ts` + `npm run db:generate`, jamais de SQL à la main) →
 `npm run gate` (ou `gate:full` si UI) vert → commit en français « Étape N : … »

@@ -12,7 +12,17 @@ import {
   setMenuItem,
   setPackaging,
 } from "@/services/foodcost.service";
+import { buildMercurialeWorkbook } from "@/lib/export/mercuriale";
+import { readTabularFile } from "@/lib/import/tabular";
 import { importMercuriale } from "@/services/mercuriale-import.service";
+import {
+  createVersion,
+  getProductSheet,
+  getVersion,
+  listVersions,
+  restoreVersionPrices,
+  snapshotMercuriale,
+} from "@/services/mercuriale.service";
 import { updateArticleSheet } from "@/services/supply.service";
 import { resetDb } from "./setup/reset-db";
 import { createTestUser } from "../helpers/factories";
@@ -134,6 +144,55 @@ describe("import de la mercuriale", () => {
     expect(
       (await db.query.ingredients.findMany()).find((a) => a.id === buns.id)
     ).toMatchObject({ name: "Buns brioche", packUnit: "PIECE" });
+  });
+
+  it("versionne chaque import, exporte et rétablit les prix", async () => {
+    const row = (price: string) => file([["Pains", "ART2", "Buns 40 pièces", price]]);
+    const load = (price: string, date: string) =>
+      importMercuriale(appro, {
+        articles: row(price),
+        depotId: null,
+        effectiveDate: date,
+        fileName: "m.xlsx",
+      });
+    await load("10", "2026-01-01");
+    await load("12", "2026-02-01");
+    // Réimport identique : aucune version de plus.
+    await load("12", "2026-02-01");
+    const versions = await listVersions(appro);
+    expect(versions.map((v) => v.label)).toEqual(["Import de m.xlsx", "Import de m.xlsx"]);
+    expect(await createVersion(appro, "Rien de neuf")).toBeNull();
+
+    const first = versions[1];
+    expect(await restoreVersionPrices(appro, first.id)).toEqual({
+      restored: 1,
+      skipped: 0,
+    });
+    const [buns] = await db.query.ingredients.findMany();
+    const sheet = await getProductSheet(appro, buns.id);
+    expect(sheet?.current.map((c) => c.price)).toEqual(["10.0000"]);
+    expect(sheet?.history).toHaveLength(3);
+    expect(sheet?.history[0].changePct).toBe(-16.7);
+
+    // Le classeur exporté se relit avec l'import.
+    const version = await getVersion(appro, first.id);
+    const [depot] = await db.query.depots.findMany();
+    const read = readTabularFile(
+      buildMercurialeWorkbook(version!.snapshot, depot.id),
+      "export.xlsx",
+      4
+    );
+    if ("error" in read) throw new Error(read.error);
+    expect(parseMercuriale(read.rows).articles).toEqual([
+      expect.objectContaining({
+        name: "Buns 40 pièces",
+        reference: "ART2",
+        price: "10",
+        pack: { quantity: "40", unit: "PIECE" },
+        packFromFile: true,
+      }),
+    ]);
+    expect(await snapshotMercuriale(appro)).toHaveLength(1);
   });
 
   it("est refusé sans les droits", async () => {

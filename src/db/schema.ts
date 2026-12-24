@@ -4,6 +4,7 @@
 // - montants : numeric(12,2) — le driver pg renvoie des strings (jamais de float)
 // - dates civiles (échéances, CA journalier) : date — strings "YYYY-MM-DD"
 // - horodatages : timestamptz
+import type { MercurialeSnapshotLine } from "../lib/mercuriale-versions";
 import { relations, sql } from "drizzle-orm";
 import {
   bigint,
@@ -4098,4 +4099,27 @@ export const platformStatsRelations = relations(platformStats, ({ one }) => ({
 }));
 export const followUpsRelations = relations(followUps, ({ one }) => ({
   depot: one(depots, { fields: [followUps.depotId], references: [depots.id] }),
+}));
+
+// Versions de la mercuriale (étape 66) : photo complète des articles et des
+// tarifs, prise à chaque import ou à la demande.
+export const mercurialeVersions = pgTable(
+  "mercuriale_versions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    number: integer("number").notNull(),
+    label: text("label").notNull(),
+    snapshot: jsonb("snapshot").$type<MercurialeSnapshotLine[]>().notNull(),
+    createdById: uuid("created_by_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("mercuriale_versions_number_unique").on(t.number)]
+);
+export const mercurialeVersionsRelations = relations(mercurialeVersions, ({ one }) => ({
+  createdBy: one(users, {
+    fields: [mercurialeVersions.createdById],
+    references: [users.id],
+  }),
 }));

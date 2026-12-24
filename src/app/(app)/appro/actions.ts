@@ -13,6 +13,10 @@ import {
 import { safeFormAction } from "@/lib/actions/safe-action";
 import { parseMercuriale } from "@/lib/import/mercuriale";
 import { readTabularFile } from "@/lib/import/tabular";
+import {
+  createVersion,
+  restoreVersionPrices,
+} from "@/services/mercuriale.service";
 import { importMercuriale } from "@/services/mercuriale-import.service";
 import { createDepot } from "@/services/purchases.service";
 import * as supply from "@/services/supply.service";
@@ -476,6 +480,7 @@ export const importMercurialeAction = safeFormAction(
       articles: parsed.articles,
       depotId: depotId === "TOUS" ? null : depotId,
       effectiveDate,
+      fileName: file.name,
     });
     revalidatePath("/achats/mercuriale");
     revalidatePath("/foodcost");
@@ -491,6 +496,39 @@ export const importMercurialeAction = safeFormAction(
       ]
         .filter(Boolean)
         .join(" ")
+    );
+  }
+);
+
+export const createVersionAction = safeFormAction(
+  {
+    permission: "supply:write",
+    schema: z.object({ label: required("Nom de version requis") }),
+    prepare: formValues,
+  },
+  async ({ label }, actor) => {
+    const version = await createVersion(actor, label);
+    if (!version) {
+      throw new Error("Rien n'a changé depuis la dernière version.");
+    }
+    revalidatePath("/achats/mercuriale/versions");
+    return done(`Version ${version.number} enregistrée.`);
+  }
+);
+
+export const restoreVersionAction = safeFormAction(
+  {
+    permission: "supply:write",
+    schema: z.object({ versionId: id }),
+    prepare: formValues,
+  },
+  async ({ versionId }, actor) => {
+    const { restored, skipped } = await restoreVersionPrices(actor, versionId);
+    revalidatePath("/achats/mercuriale", "layout");
+    revalidatePath("/foodcost");
+    return done(
+      `${restored} prix rétabli(s).` +
+        (skipped > 0 ? ` ${skipped} ignoré(s) : article arrêté ou unité changée.` : "")
     );
   }
 );

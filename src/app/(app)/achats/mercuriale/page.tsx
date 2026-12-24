@@ -1,17 +1,22 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Download } from "lucide-react";
 
 import { requireUser } from "@/lib/auth/current-user";
 import { can } from "@/lib/authz/permissions";
 import { formatDateFr, todayParis } from "@/lib/dates";
 import { costUnit, unitPrice } from "@/lib/foodcost";
 import { packLabel, unitWord } from "@/lib/labels";
+import { formatPrice } from "@/lib/price-format";
 import { getMercuriale } from "@/services/suppliers.service";
 import { listArticles, listSupplyDepots } from "@/services/supply.service";
 import { AccessDenied } from "@/components/access-denied";
 import { ArticleDialog } from "@/components/article-dialog";
 import { MercurialeImport } from "@/components/mercuriale-import";
-import { PageHeader, ViewTabs } from "@/components/view-tabs";
+import { MercurialeTabs } from "@/components/mercuriale-tabs";
+import { PageHeader } from "@/components/view-tabs";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -29,10 +34,6 @@ const UNIT_LABELS: Record<string, string> = {
   PIECE: "pièce",
   COLIS: "colis",
 };
-
-// "7.6900" → "7,69" (les tarifs gardent jusqu'à 4 décimales).
-const price = (value: string) =>
-  value.replace(/(\.\d\d)00$/, "$1").replace(".", ",");
 
 export default async function MercurialePage() {
   const user = await requireUser();
@@ -57,15 +58,14 @@ export default async function MercurialePage() {
         title="DPS Market et mercuriale"
         description="Tarifs en vigueur par dépôt, avec l'évolution depuis le tarif précédent."
       >
+        <Button asChild variant="outline">
+          <a href="/api/achats/mercuriale-export" download>
+            <Download /> Exporter (Excel)
+          </a>
+        </Button>
         {canImport ? <MercurialeImport depots={depots} /> : null}
       </PageHeader>
-      <ViewTabs
-        active="mercuriale"
-        tabs={[
-          { key: "mercuriale", label: "Mercuriale", href: "/achats/mercuriale" },
-          { key: "achats", label: "Achats DPS", href: "/achats" },
-        ]}
-      />
+      <MercurialeTabs active="mercuriale" />
       <div className="rounded-xl border bg-card">
         <Table data-testid="mercuriale-table">
           <TableHeader>
@@ -95,14 +95,19 @@ export default async function MercurialePage() {
               lines.map((line) => (
                 <TableRow key={`${line.ingredientId}:${line.depotId}`}>
                   <TableCell className="font-medium">
-                    {line.ingredient}
+                    <Link
+                      href={`/achats/mercuriale/${line.ingredientId}`}
+                      className="underline-offset-4 hover:underline"
+                    >
+                      {line.ingredient}
+                    </Link>
                     <span className="block text-xs font-normal text-muted-foreground">
                       {[line.reference, line.range].filter(Boolean).join(" · ")}
                     </span>
                   </TableCell>
                   <TableCell className="text-muted-foreground">{line.depot}</TableCell>
                   <TableCell className="whitespace-nowrap text-right tabular-nums">
-                    {price(line.price)} € / {UNIT_LABELS[line.unit]}
+                    {formatPrice(line.price)} € / {UNIT_LABELS[line.unit]}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
                     <span className="text-muted-foreground">
@@ -114,10 +119,10 @@ export default async function MercurialePage() {
                   <TableCell className="whitespace-nowrap text-right tabular-nums">
                     {costUnit(line) === "COLIS"
                       ? "—"
-                      : `${price(unitPrice(line.price, line))} € / ${unitWord(costUnit(line))}`}
+                      : `${formatPrice(unitPrice(line.price, line))} € / ${unitWord(costUnit(line))}`}
                   </TableCell>
                   <TableCell className="text-right tabular-nums text-muted-foreground">
-                    {line.previousPrice ? `${price(line.previousPrice)} €` : "—"}
+                    {line.previousPrice ? `${formatPrice(line.previousPrice)} €` : "—"}
                   </TableCell>
                   <TableCell>
                     {line.changePct === null || line.changePct === 0 ? (
@@ -136,7 +141,7 @@ export default async function MercurialePage() {
                         <ArticleDialog
                           article={byId.get(line.ingredientId)!}
                           depots={depotList}
-                          currentPrice={`${price(line.price)} €`}
+                          currentPrice={`${formatPrice(line.price)} €`}
                           today={today}
                         />
                       ) : null}
@@ -148,7 +153,12 @@ export default async function MercurialePage() {
             {unpriced.map((article) => (
               <TableRow key={article.id}>
                 <TableCell className="font-medium">
-                  {article.name}
+                  <Link
+                    href={`/achats/mercuriale/${article.id}`}
+                    className="underline-offset-4 hover:underline"
+                  >
+                    {article.name}
+                  </Link>
                   <span className="block text-xs font-normal text-muted-foreground">
                     {[article.reference, article.range].filter(Boolean).join(" · ")}
                   </span>

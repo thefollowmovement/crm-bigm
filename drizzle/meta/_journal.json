@@ -267,6 +267,13 @@
       "when": 1798025742604,
       "tag": "0037_charming_sersi",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798122041572,
+      "tag": "0038_skinny_nightshade",
+      "breakpoints": true
     }
   ]
 }
